@@ -195,6 +195,18 @@ walker Evaluate {
     # spawn with `emit_report=False` and read `.outcome` and the other `has`
     # fields directly, which is the documented pattern anyway.
     has emit_report: bool = True;
+    # `dry_run` evaluates without writing anything at all: no `Outcome` node,
+    # no `Produced` edge, nothing for the audit trail to grow by. The
+    # minimiser and the regression both use it, because neither is answering a
+    # question about a real case - one is probing hypotheticals and the other
+    # is asking what *would* happen under a proposal that has not been adopted.
+    #
+    # A patched traversal is dry by construction, whatever the caller passed.
+    # An `Outcome` node is the engine's record of what the law did to somebody;
+    # writing one from an overlay run would put a counterfactual into the audit
+    # trail wearing the same clothes as a real adjudication, and nothing
+    # downstream could tell them apart afterwards.
+    has dry_run: bool = False;
     has outcome: Outcome | None = None;
 
     has applicant: Applicant | None = None;
@@ -264,11 +276,22 @@ walker Evaluate {
             self.reason = f"All {len(self.trace)} clauses of {EAD_CITATION_SHORT} are "
                 + f"satisfied as of {subject.as_of}.";
         }
-        persisted = self._persist();
-        self.outcome = persisted;
-        if self.emit_report {
-            report persisted;
+        if self._is_dry() {
+            # Nothing is written and nothing is reported. Callers read the
+            # verdict, trace and steps straight off the walker's own fields.
+            self.outcome = None;
+        } else {
+            persisted = self._persist();
+            self.outcome = persisted;
+            if self.emit_report {
+                report persisted;
+            }
         }
+    }
+
+    """Would this traversal write to the audit trail? Overlay runs never do."""
+    def _is_dry -> bool {
+        return self.dry_run or self.overlay is not None;
     }
 
     """Test one rung, through the staged overlay when there is one.
@@ -739,6 +762,20 @@ obj PatchView {
     has rejected_because: str;
 }
 
+obj AuditCounts {
+    """Every node the engine may append to its audit trail, counted.
+
+    Put this on screen either side of the minimiser and the regression. The
+    claim is that both are dry runs, and the way to show a claim like that is
+    a number that does not move rather than a sentence saying it will not.
+    """
+    has outcomes: int;
+    has attempts: int;
+    has findings: int;
+    has patches: int;
+    has frozen_proposals: int;
+}
+
 obj RegressionRow {
     has case_id: str;
     has label: str;
@@ -805,10 +842,12 @@ obj PatchDraftRun {
 # fixed order, re-running the real `Evaluate` walker after every deletion and
 # keeping the deletion only when the continuity violation survives it.
 #
-# Nothing here reads a clock, a model or the network, and the probes it
-# evaluates are detached `Applicant` nodes that were never connected to root -
-# so twenty evaluations later the graph is exactly as it was and
-# `list_cases()` still returns seven.
+# Nothing here reads a clock, a model or the network, and the probes are
+# doubly inert: each one is a detached `Applicant` that was never connected to
+# root, AND every probe traversal runs `dry_run`, so no `Outcome` node and no
+# `Produced` edge is written for any of the nineteen. Nineteen evaluations
+# later the graph is byte-for-byte what it was - `list_cases()` still returns
+# seven and `audit_counts().outcomes` has not moved by one.
 #
 # The last pass is the one that matters. Greedy deletion alone does not prove
 # 1-minimality, because an early deletion can mask a later one, so once the
@@ -825,6 +864,7 @@ walker Minimise {
     has evaluations: int = 0;
     has baseline_violates: bool = False;
     has violation_reason: str = "";
+    has violation_clause_id: str = "";
     has original_facts: list[str] = [];
     has removed_ids: list[str] = [];
     has kept_ids: list[str] = [];
@@ -858,6 +898,10 @@ walker Minimise {
             base.verdict, base.first_failing_clause, base.steps, self.final_clause_id
         );
         self.violation_reason = base.reason;
+        # The rung the violation actually died on. This is what gates drafting
+        # later: a proposed repair may only amend the clause the evidence
+        # names, and `validate_draft` refuses anything else.
+        self.violation_clause_id = base.first_failing_clause;
         if not self.baseline_violates {
             skip;
         }
@@ -904,7 +948,7 @@ walker Minimise {
         source = self.subject;
         probe = without_facts(source, removed) if source is not None else None;
         walk = root spawn Evaluate(
-            case_id=self.case_id, override_subject=probe, emit_report=False
+            case_id=self.case_id, override_subject=probe, emit_report=False, dry_run=True
         );
         self.evaluations += 1;
         return walk;
@@ -945,6 +989,7 @@ walker Minimise {
         record.minimality_checks = [item for item in self.minimality_checks];
         record.one_minimal = self.one_minimal;
         record.evaluations = self.evaluations;
+        record.first_failing_clause = self.violation_clause_id;
         record.summary = finding_summary(
             self.case_id, len(minimal), len(dropped), self.violation_reason
         );
@@ -979,6 +1024,9 @@ walker Regress {
     has failures: list[str] = [];
     has first_escaped: str = "";
     has target_flipped: bool = False;
+    # Was the target case actually in the book and compared? A patch cannot be
+    # accepted on the strength of a target row that never ran.
+    has target_seen: bool = False;
 
     can start with Root entry {
         # Index into a filtered list rather than narrowing an optional: on
@@ -1015,9 +1063,13 @@ walker Regress {
     }
 
     can compare with Applicant entry {
-        base = root spawn Evaluate(case_id=here.case_id, emit_report=False);
+        # Both halves are dry runs. The baseline is a hypothetical here too -
+        # it is being computed to be compared against, not to adjudicate the
+        # case - and the patched half is a counterfactual by definition. Seven
+        # controls times two traversals writes exactly zero audit nodes.
+        base = root spawn Evaluate(case_id=here.case_id, emit_report=False, dry_run=True);
         patched = root spawn Evaluate(
-            case_id=here.case_id, overlay=self.overlay, emit_report=False
+            case_id=here.case_id, overlay=self.overlay, emit_report=False, dry_run=True
         );
 
         expectation = "MUST_STAY_NEEDS_REVIEW";
@@ -1039,10 +1091,25 @@ walker Regress {
 
         note = "";
         if expectation == "TARGET_MUST_FLIP" {
-            self.target_flipped = ok;
-            note = "the counterexample this repair exists to fix - now covered"
-                if ok
-                else f"the repair does not reach its own counterexample: still {patched.verdict}";
+            self.target_seen = True;
+            # A flip is a MOVEMENT, not a destination. Landing on ELIGIBLE is
+            # not enough: the baseline has to have been DENIED, or the patch
+            # gets credit for fixing something that was never broken. Under a
+            # target that was already eligible - a mis-seeded control, or a
+            # finding pointed at the wrong case - the old check passed and
+            # reported the repair as working.
+            flipped = base.verdict == Verdict.DENIED and patched.verdict == Verdict.ELIGIBLE;
+            self.target_flipped = flipped;
+            ok = flipped;
+            if flipped {
+                note = "the counterexample this repair exists to fix - DENIED under the "
+                    + "pinned rule, ELIGIBLE under the patch";
+            } elif base.verdict != Verdict.DENIED {
+                note = f"no flip to claim: {here.case_id} is {base.verdict} under the pinned "
+                    + "rule, so it is not the counterexample this repair was drafted against";
+            } else {
+                note = f"the repair does not reach its own counterexample: still {patched.verdict}";
+            }
         } elif ok {
             note = f"unchanged at {patched.verdict}, as required";
         } elif expectation == "MUST_STAY_DENIED" {
@@ -1113,14 +1180,18 @@ walker Regress {
             }
         }
 
-        accepted = self.target_flipped and len(self.failures) == 0;
+        accepted = self.target_seen and self.target_flipped and len(self.failures) == 0;
         reason = "";
         if accepted {
             picked.status = PatchStatus.ACCEPTED;
             picked.rejected_because = "";
         } else {
             joined = "; ".join(self.failures);
-            if self.first_escaped != "" {
+            if not self.target_seen {
+                reason = f"REJECTED. Target case {self.target_case_id} is not in the control "
+                    + "pack, so no flip could be observed and nothing can be accepted on the "
+                    + "strength of a row that never ran.";
+            } elif self.first_escaped != "" {
                 reason = f"REJECTED. Staged patch {picked.patch_id} lets {self.first_escaped} "
                     + "through: it is an invalid control that must stay DENIED under any "
                     + "repair, and this patch makes it eligible. First invalid control that "
@@ -1269,8 +1340,44 @@ def:pub list_patch_candidates -> list[PatchView] {
 
 def:pub run_regression(patch_id: str) -> RegressionResult {
     _ = ensure_patches();
-    walk = root spawn Regress(patch_id=patch_id);
+    walk = root spawn Regress(patch_id=patch_id, target_case_id=FINDING_CASE_ID);
     return walk.reports[0];
+}
+
+
+"""Count every node the engine is allowed to append to its audit trail.
+
+`outcomes` is the number that matters: the minimiser and the regression both
+claim to be dry runs, and this is how that claim gets checked rather than
+believed. Snapshot it either side of a call and compare.
+"""
+def:pub audit_counts -> AuditCounts {
+    _ = ensure_graph();
+    outcomes = len([root --> [?:Outcome]]);
+    for book in [root --> [?:CaseBook]] {
+        for applicant in [book ->:Holds:-> [?:Applicant]] {
+            outcomes += len([applicant ->:Produced:-> [?:Outcome]]);
+        }
+    }
+    attempts = 0;
+    findings = 0;
+    patches = 0;
+    frozen = 0;
+    for ledger in [root --> [?:Ledger]] {
+        attempts += len([ledger ->:Logged:-> [?:Attempt]]);
+        findings += len([ledger ->:Found:-> [?:Finding]]);
+        for patch in [ledger ->:Stages:-> [?:PatchCandidate]] {
+            patches += 1;
+            frozen += len([patch ->:Freezes:-> [?:FrozenProposal]]);
+        }
+    }
+    return AuditCounts(
+        outcomes=outcomes,
+        attempts=attempts,
+        findings=findings,
+        patches=patches,
+        frozen_proposals=frozen
+    );
 }
 
 
