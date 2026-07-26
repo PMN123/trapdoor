@@ -1408,6 +1408,72 @@ def _locked_proposal(patch_id: str, note: str) -> ProposalView {
 }
 
 
+"""The minimised finding on the ledger for a case, if one has been recorded."""
+def _stored_finding(case_id: str) -> list[Finding] {
+    _ = ensure_graph();
+    ledgers = [root --> [?:Ledger]];
+    if len(ledgers) == 0 {
+        return [];
+    }
+    wanted = f"F-{case_id}";
+    return [item for item in [ledgers[0] ->:Found:-> [?:Finding]] if item.finding_id == wanted];
+}
+
+
+obj SealPayload {
+    """The exact bytes a patch would seal, plus their digest. Or why it cannot."""
+    has ok: bool = False;
+    has payload: str = "";
+    has digest: str = "";
+    has reason: str = "";
+}
+
+
+"""Recompute the payload and digest a patch would seal, from the live graph.
+
+The single source of truth for both freezing and verifying. `freeze_proposal`
+uses it to mint a seal; `reveal_answer_key` uses it to check that the seal
+still describes what is actually on the graph. Both call the same function on
+purpose - a verifier that rebuilds the payload differently from the sealer is
+a verifier that only ever agrees with itself.
+"""
+def _sealable(patch: PatchCandidate) -> SealPayload {
+    owned = _stored_finding(FINDING_CASE_ID);
+    if len(owned) == 0 {
+        return SealPayload(reason=f"Patch {patch.patch_id} has no minimised finding behind "
+            + f"it. Run minimise_finding on {FINDING_CASE_ID} first - a proposal with no "
+            + "counterexample is not evidence of anything.");
+    }
+    finding = owned[0];
+    if not finding.one_minimal {
+        return SealPayload(reason=f"Finding {finding.finding_id} is not a completed "
+            + "1-minimal counterexample, so there is nothing solid to seal a proposal against.");
+    }
+    clauses = [item for item in _ordered_clauses() if item.clause_id == patch.target_clause_id];
+    if len(clauses) == 0 {
+        return SealPayload(
+            reason=f"Patch {patch.patch_id} targets a clause that is not in the ladder."
+        );
+    }
+    payload = canonical_payload(finding, clauses[0], patch);
+    return SealPayload(ok=True, payload=payload, digest=payload_hash(payload), reason="");
+}
+
+
+"""Seal an accepted proposal. Append-only: a seal is written once and never rewritten.
+
+Three outcomes, and only one of them writes anything:
+
+  no seal yet          -> mint one, return it
+  seal matches         -> return the existing receipt untouched (idempotent)
+  seal does not match  -> REFUSE, naming both digests, and change nothing
+
+That last case is the one that matters. This function used to overwrite the
+stored payload and hash on every call, which meant editing the finding or the
+patch after the freeze silently re-sealed it around the new data - and a seal
+that follows whatever it is sealing is not evidence of anything. Now the graph
+keeps the original and the caller is told the two have diverged.
+"""
 def:pub freeze_proposal(patch_id: str) -> ProposalView {
     _ = ensure_patches();
     matches = [item for item in staged_patches() if item.patch_id == patch_id];
@@ -1423,51 +1489,40 @@ def:pub freeze_proposal(patch_id: str) -> ProposalView {
         );
     }
 
-    ledgers = [root --> [?:Ledger]];
-    findings = [ledgers[0] ->:Found:-> [?:Finding]];
-    wanted = f"F-{FINDING_CASE_ID}";
-    owned = [item for item in findings if item.finding_id == wanted];
-    if len(owned) == 0 {
-        return _locked_proposal(
-            patch_id,
-            f"Patch {patch_id} has no minimised finding behind it. Run minimise_finding "
-                + f"on {FINDING_CASE_ID} first - a proposal with no counterexample is not "
-                + "evidence of anything."
-        );
+    sealable = _sealable(patch);
+    if not sealable.ok {
+        return _locked_proposal(patch_id, sealable.reason);
     }
-    finding = owned[0];
-
-    clauses = [item for item in _ordered_clauses() if item.clause_id == patch.target_clause_id];
-    if len(clauses) == 0 {
-        return _locked_proposal(patch_id, f"Patch {patch_id} targets a clause that is not in the ladder.");
-    }
-    clause = clauses[0];
-
-    payload = canonical_payload(finding, clause, patch);
-    digest = payload_hash(payload);
 
     sealed = [patch ->:Freezes:-> [?:FrozenProposal]];
     if len(sealed) > 0 {
         existing = sealed[0];
-        # Re-freezing is idempotent by design: the payload is a pure function
-        # of the finding, the clause and the patch, so a second call must
-        # reproduce the same digest or something upstream has moved.
-        existing.canonical_payload = payload;
-        existing.sha256 = digest;
-        existing.frozen = True;
-        return _proposal_view(existing);
+        if existing.sha256 == sealable.digest and existing.canonical_payload == sealable.payload {
+            return _proposal_view(existing);
+        }
+        return _locked_proposal(
+            patch_id,
+            f"REFUSED - {patch_id} is already sealed under {existing.sha256}, but the "
+                + f"proposal on the graph now hashes to {sealable.digest}. A frozen proposal "
+                + "is append-only: the sealed receipt has been left exactly as it was and "
+                + "nothing was overwritten. Either the finding or the patch moved after the "
+                + "freeze; re-run the cycle on a clean graph rather than re-sealing around "
+                + "whatever changed."
+        );
     }
 
+    finding = _stored_finding(FINDING_CASE_ID)[0];
     proposal = FrozenProposal(
         proposal_id=f"P-{patch_id}",
         patch_id=patch_id,
         finding_id=finding.finding_id,
-        canonical_payload=payload,
-        sha256=digest,
+        canonical_payload=sealable.payload,
+        sha256=sealable.digest,
         frozen=True,
         note="Sealed before the answer key was reachable. The digest covers the finding, "
-            + "the target clause, the patch kind, the proposed text and the proposed "
-            + "parameter - change any one of them and this hash moves."
+            + "how completely it was minimised, the target clause, the patch kind, its "
+            + "origin, the proposed text and the proposed parameter - change any one of "
+            + "them and this hash moves. Written once; never rewritten."
     );
     patch +>:Freezes:+> proposal;
     if len([finding ->:Proposes:-> [?:PatchCandidate]]) == 0 {
@@ -1551,6 +1606,28 @@ def:pub reveal_answer_key(patch_id: str) -> AnswerKeyView {
     if not proposal.frozen or proposal.sha256 == "" {
         return _locked_key(
             f"Patch {patch_id} has a proposal record but no SHA-256. Freeze it first."
+        );
+    }
+
+    # The seal is verified, not trusted. Rebuild the payload from the finding,
+    # the clause and the patch as they stand right now and hash it again: if it
+    # does not reproduce the sealed digest, something moved after the freeze and
+    # the key stays shut. Holding a receipt is not the same as the receipt still
+    # describing what you are holding.
+    current = _sealable(patch);
+    if not current.ok {
+        return _locked_key(
+            f"Patch {patch_id} is sealed under {proposal.sha256}, but the proposal can no "
+                + f"longer be rebuilt from the graph to check it: {current.reason}"
+        );
+    }
+    if current.digest != proposal.sha256 or current.payload != proposal.canonical_payload {
+        return _locked_key(
+            f"INTEGRITY FAILURE. Patch {patch_id} was sealed under {proposal.sha256}, but "
+                + f"the proposal on the graph now hashes to {current.digest}. The finding or "
+                + "the patch moved after the freeze, so the seal no longer describes what "
+                + "would be compared. The answer key stays shut - a retrodiction you can "
+                + "edit after sealing it is not a retrodiction."
         );
     }
 
