@@ -25,11 +25,15 @@ sv import from main {
     replay_control_pack,
     run_probe,
     CaseView,
+    ClauseStatus,
     ClauseView,
     EngineStatus,
+    Hypothesis,
     ProbeRun,
     SourceView,
+    StepView,
     TraceView,
+    Verdict,
 }
 
 
@@ -256,17 +260,20 @@ obj:pub EngineClient {
     """Join seeded expectations to the baseline replay. Both are in seed order."""
     def matrix(cases: list[CaseView], baseline: list[TraceView]) -> list[MatrixRow] {
         rows: list[MatrixRow] = [];
-        for (index, case) in enumerate(cases) {
+        # `case` is a reserved word in JavaScript and jac2js emits identifiers
+        # verbatim, so naming this loop variable `case` compiles clean under
+        # `jac check` and then dies in the Vite bundle. Keep it `seeded`.
+        for (index, seeded) in enumerate(cases) {
             if index >= len(baseline) {
                 continue;
             }
             view = baseline[index];
-            expected = str(case.expected_verdict);
+            expected = str(seeded.expected_verdict);
             actual = str(view.verdict);
             rows.append(MatrixRow(
-                case_id=case.case_id,
-                label=case.label,
-                control_kind=case.control_kind,
+                case_id=seeded.case_id,
+                label=seeded.label,
+                control_kind=seeded.control_kind,
                 expected_verdict=expected,
                 actual_verdict=actual,
                 first_failing_clause=view.first_failing_clause,
