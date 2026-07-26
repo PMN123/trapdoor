@@ -26,6 +26,30 @@ Do not assume older-Jac syntax from memory. Before writing Jac, consult authorit
 - **`jac run` persists the graph in `.jac/`** — re-runs accumulate nodes. `rm -rf .jac` (or `jac clean`)
   for a fresh graph in demos/tests.
 
+## Compiler gotchas found while building the engine — 26 July, verified on 0.34.6
+
+These cost real time and are **not** in the guides. Check here before assuming your Jac is wrong.
+
+1. **A graph reference inside an f-string crashes the checker.** `f"A{len([n ->:E:-> [?:T]]) + 1}"`
+   fails with `'AtomTrailer' object has no attribute 'left'` — **no line number, no file, no hint.**
+   Hoist the reference to a local first. If `jac check` dies with that message, this is why.
+2. **`sem` values take adjacent string literals, not `+`.** `sem X.y = "a" "b";` is fine;
+   `sem X.y = "a" + "b";` is a parse error. Wrapping a long `sem` across lines needs the adjacent
+   form.
+3. **`by llm(tools=[...])` consumes more than one MockLLM output per call.** A single-element
+   `config={"outputs": [x]}` dies with `IndexError: pop from empty list`. Queue the same object 2–3×.
+4. **Function docstrings go *before* the `def`, never inside the body** (`W0060`, usually plus a
+   bogus `E0002 Missing ';'` on the next line). Archetype docstrings inside the body are fine.
+5. **`def f() -> T` trips lint `W3005`.** A zero-argument function is `def f -> T`, no parens.
+6. **Never name a `.jac` file after a Python stdlib module.** A file called `bisect.jac` detonates
+   the runtime with a circular-import traceback through `random`/`tempfile` that names none of your
+   code.
+7. **Multi-condition nested filters against globs warn `W1051`.** `[root --> [?:P, a == G1, b == G2]]`
+   can't resolve; a type-only filter plus an explicit `if` in a loop is warning-free and clearer.
+8. **Swapping in `MockLLM` needs `glob llm: any`,** because `MockLLM` is not assignable to `Model`
+   (`E1001`). Silence the resulting `W1037` with a trailing `# jac:ignore[W1037]` — the suppression
+   comment works and keeps `jac check` at zero warnings.
+
 ## byLLM (the AI layer)
 
 - It's a **capability**: declare `[byllm.model]` in `jac.toml` and `jac install` so `litellm` lands in
@@ -62,9 +86,10 @@ merge, large ones conflict.
    **Never `git add -f`.**
 3. **Build:** `jac check <file>` on every `.jac` file in the diff. A commit that does not type-check
    is a landmine for the other person.
-4. **Ownership:** P1 commits engine files (`main.jac`, walkers, node/edge types, `jac.toml`);
+4. **Ownership:** P1 commits engine files (`main.jac`, `engine/**`, `main.test.jac`, `jac.toml`);
    P2 commits client files (`*.cl.jac`, styling, the ingester). A diff crossing that boundary means
    you edited someone else's file — stop, do not commit over it. See `docs/strategy/TEAM_SPLIT.md`.
+   **`docs/CONTRACT.md` is P1-owned and read-only for P2.**
 5. Stage by concern (`git add <path>` / `git add -p`), commit, repeat until clean.
 
 **Message format:**

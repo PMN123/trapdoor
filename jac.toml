@@ -1,0 +1,49 @@
+[project]
+name = "trapdoor"
+version = "0.1.0"
+description = "Trapdoor - a blinded retrodiction of 8 CFR 274a.13 as it stood on 2022-01-01"
+entry-point = "main.jac"
+jac-version = "==0.34.6"
+
+# `kind` is deliberately unset until P2's client mount lands in main.jac.
+# With no client codespace the kind is inferred (service), which keeps
+# `jac run main.jac` a plain script run instead of starting a server.
+# Flip to kind = "web-app" at UI integration.
+
+[dependencies]
+
+# Client dependencies are declared now so P2's `*.cl.jac` track is never
+# blocked on an engine-side edit to this file. P2 does not own jac.toml.
+[dependencies.npm]
+react = "^18.2.0"
+react-dom = "^18.2.0"
+react-router-dom = "^6.22.0"
+react-error-boundary = "^5.0.0"
+"@tanstack/react-form" = "^1.33.0"
+zod = "^4.3.6"
+
+[dependencies.npm.dev]
+vite = "^6.4.1"
+"@vitejs/plugin-react" = "4.7.0"
+typescript = "^5.3.3"
+"@types/react" = "^18.2.0"
+"@types/react-dom" = "^18.2.0"
+
+# byLLM is a capability: this table is what puts litellm in .jac/venv on
+# `jac install`. Local Qwen is the default so the build and the demo cost
+# nothing and survive a dead conference wifi; `LLM_MODEL=... jac start`
+# swaps in a cloud model with no code change.
+# `ollama_chat/` (not `ollama/`) is required for typed output + tool calling.
+[byllm.model]
+default_model = "${LLM_MODEL:-ollama_chat/qwen3.6}"
+
+[byllm.call_params]
+temperature = 0.0
+
+[serve]
+base_route_app = "app"
+
+[client]
+
+[test]
+verbose = true
