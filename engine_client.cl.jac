@@ -1,42 +1,51 @@
 """The single seam between the Trapdoor client and the engine.
 
-Every `sv import` in the client lives here and nowhere else. Panels take typed
-contract objects as props and never reach the server themselves, so when P1
-publishes the corrected contract the only file that has to change is this one.
+Every endpoint call the client makes goes through `EngineClient`. Panels take
+typed contract objects as props and never call the server themselves, so a
+contract move lands in one method here rather than in four components.
 
-Two kinds of data cross this seam:
+**Why the wire types are not re-exported from this module.** An
+`sv import from main { TraceView }` here, re-exported as
+`import from .engine_client { TraceView }`, passes `jac check` and builds under
+`jac build --client web`, then fails `jac start app.jac --dev` because the
+sv-imported name has no client-side presence to export. Each client module
+`sv import`s the wire types it names in a signature straight from `main`
+(`..main` from `components/`). Only the calls are centralised.
 
-  LIVE     - read from a `def:pub` that exists today. Rendered as fact.
-  PENDING  - the engine endpoint is not published yet. The adapter returns a
-             typed object carrying `state = Live.PENDING` and *no* values. The
-             UI must render the pending state, never a placeholder number.
-
-The five PENDING shapes below are deliberately field-complete: when P1 adds
-`minimise`, `run_broad_regression`, `run_narrow_regression`, `freeze_proposal`
-and `reveal_answer_key`, the merge is an additive swap of the stub body for an
-`await`, with no change to any panel.
+Nothing in this file invents a value. Every number, id, date and verdict on
+screen came back from an endpoint this session.
 """
 
 sv import from main {
+    audit_counts,
     engine_status,
-    get_source_provenance,
+    evaluate_case,
+    freeze_proposal,
     get_clause_ladder,
+    get_source_provenance,
     list_cases,
+    minimise_finding,
     replay_control_pack,
+    reveal_answer_key,
     run_probe,
+    run_regression,
+    stage_repair,
+    AnswerKeyView,
+    AuditCounts,
     CaseView,
-    ClauseStatus,
     ClauseView,
     EngineStatus,
-    Hypothesis,
+    FindingView,
+    PatchStagingRun,
     ProbeRun,
+    ProposalView,
+    RegressionResult,
     SourceView,
-    StepView,
     TraceView,
-    Verdict,
 }
 
 
+"""The nine steps of the cycle. Each one is gated on the RPC below it landing."""
 enum:pub DemoStage: str {
     OPENING = "OPENING",
     BASELINE = "BASELINE",
@@ -50,76 +59,30 @@ enum:pub DemoStage: str {
 }
 
 
-"""Whether a panel is showing engine truth or waiting on an unpublished endpoint."""
-enum:pub Live: str {
-    OK = "OK",
-    PENDING = "PENDING_ENGINE"
-}
+"""One row of the results matrix, from either the baseline or a regression.
 
-
-# --------------------------------------------------------------------------
-# Shapes for the five endpoints P1 has not published yet.
-# Field names mirror the eventual contract so the swap stays additive.
-# --------------------------------------------------------------------------
-
-obj:pub MinimalFactSet {
-    has state: Live = Live.PENDING;
-    has requested: bool = False;
-    has case_id: str = "";
-    has facts: list[str] = [];
-    has evaluation_count: int = 0;
-    has note: str = "";
-}
-
-
-obj:pub RegressionResult {
-    has state: Live = Live.PENDING;
-    has requested: bool = False;
-    has label: str = "";
-    has rule_text: str = "";
-    has accepted: bool = False;
-    has failing_case_ids: list[str] = [];
-    has passing: int = 0;
-    has total: int = 0;
-    has note: str = "";
-}
-
-
-obj:pub FreezeResult {
-    has state: Live = Live.PENDING;
-    has requested: bool = False;
-    has canonical_payload: str = "";
-    has sha256: str = "";
-    has note: str = "";
-}
-
-
-obj:pub RevealResult {
-    has state: Live = Live.PENDING;
-    has requested: bool = False;
-    has unlocked: bool = False;
-    has citation: str = "";
-    has match_dimensions: list[str] = [];
-    has claim_label: str = "";
-    has caveat: str = "";
-    has note: str = "";
-}
-
-
-"""One row of the results matrix: the seeded expectation beside what the walker just returned."""
+`before` and `after` are the two verdict columns. Which pair they hold depends
+on the source, and the matrix header says which: on the baseline they are the
+seeded expectation beside what the walker returned, and on a regression they
+are the baseline verdict beside the patched one.
+"""
 obj:pub MatrixRow {
     has case_id: str;
     has label: str;
     has control_kind: str;
-    has expected_verdict: str;
-    has actual_verdict: str;
-    has first_failing_clause: str;
+    has before: str;
+    has after: str;
+    has first_failing: str;
     has trace: list[str];
-    has agrees: bool;
+    has ok: bool;
+    has evaluated: bool = False;
+    has changed: bool = False;
+    has expectation: str = "";
+    has note: str = "";
 }
 
 
-"""Counts for the header chip. `known` is False before the stage that produces them."""
+"""The header count for the current stage. `known` is False before the run that produces it."""
 obj:pub StageCount {
     has known: bool = False;
     has passing: int = 0;
@@ -128,46 +91,12 @@ obj:pub StageCount {
 }
 
 
-# The proposal the operator stages against the engine's authoritative value.
-# 540 is a STAGED number chosen in the client; the 180 it replaces is read live
-# from ClauseView.param_days. The UI must label them that way - never present
-# the staged value as if the engine returned it.
-glob:pub STAGED_EXTENSION_DAYS: int = 540;
-glob:pub STAGED_RULE_TEXT: str =
-    "Extend the automatic extension to 540 days only where C1-C4 all pass and "
-    "the renewal remains pending; leave the termination at 180 days otherwise.";
-
-glob:pub PENDING_NOTE: str = "Engine endpoint not published - awaiting P1.";
-
-
-glob HEX_DIGITS: str = "0123456789abcdef";
-
-
-"""SHA-256 over a UTF-8 string using the browser's Web Crypto, returned as lowercase hex.
-
-The browser globals cross the boundary as `any` on purpose: an isolated
-`jac check` has no typed stubs for `crypto`/`TextEncoder`/`Uint8Array`, and
-hand-rolling the hex from integers keeps the rest of the function plain Jac
-instead of JS-idiomatic calls the checker flags for portability.
-"""
-async def sha256_hex(text: str) -> str {
-    host: any = window;  # jac:ignore[W1037]
-    subtle: any = host.crypto.subtle;  # jac:ignore[W1037]
-    encoder: any = new(TextEncoder);  # jac:ignore[W1037]
-    digest: any = await subtle.digest("SHA-256", encoder.encode(text));  # jac:ignore[W1037]
-    raw: any = new(Uint8Array, digest);  # jac:ignore[W1037]
-    out: str = "";
-    for index in range(len(raw)) {
-        value: int = int(raw[index]);
-        out = out + HEX_DIGITS[value // 16] + HEX_DIGITS[value % 16];
-    }
-    return out;
-}
-
-
 obj:pub EngineClient {
 
-    # ---------------- live reads ----------------
+    # ------------------------------------------------------------------
+    # Reads taken at mount. `replay_control_pack` is deliberately not here:
+    # it writes seven Outcome nodes and is the BASELINE stage's own work.
+    # ------------------------------------------------------------------
 
     async def status -> EngineStatus {
         return await engine_status();
@@ -185,149 +114,126 @@ obj:pub EngineClient {
         return await list_cases();
     }
 
+    # ---------------- the cycle, one method per stage ----------------
+
     async def baseline -> list[TraceView] {
         return await replay_control_pack();
+    }
+
+    async def evaluate(case_id: str) -> TraceView {
+        return await evaluate_case(case_id);
     }
 
     async def probe(goal: str) -> ProbeRun {
         return await run_probe(goal);
     }
 
-    # ---------------- pending engine work ----------------
-
-    """Minimise the confirmed defect to its irreducible facts. PENDING: needs P1's minimiser."""
-    async def minimise(case_id: str) -> MinimalFactSet {
-        return MinimalFactSet(state=Live.PENDING, requested=True, case_id=case_id, note=PENDING_NOTE);
+    async def minimise(case_id: str) -> FindingView {
+        return await minimise_finding(case_id);
     }
 
-    """Replay the control pack against the unconditional repair. PENDING: needs P1's regression."""
-    async def broad_regression -> RegressionResult {
-        return RegressionResult(
-            state=Live.PENDING,
-            requested=True,
-            label="Unconditional 540-day extension",
-            note=PENDING_NOTE
-        );
+    async def stage -> PatchStagingRun {
+        return await stage_repair();
     }
 
-    """Replay the control pack against the eligibility-gated repair. PENDING: needs P1's regression."""
-    async def narrow_regression -> RegressionResult {
-        return RegressionResult(
-            state=Live.PENDING,
-            requested=True,
-            label="Eligibility-gated 540-day extension",
-            rule_text=STAGED_RULE_TEXT,
-            note=PENDING_NOTE
-        );
+    async def regress(patch_id: str) -> RegressionResult {
+        return await run_regression(patch_id);
     }
 
-    """Hash the canonical proposal payload.
-
-    This one is genuinely live: the payload is assembled from values the engine
-    returned this session and hashed in the browser, so nothing is pinned in the
-    bundle. It stays honest about which number came from where.
-    """
-    async def freeze_proposal(
-        status: EngineStatus,
-        source: SourceView,
-        authoritative_days: int,
-    ) -> FreezeResult {
-        payload: str = "\n".join([
-            "trapdoor/freeze/v1",
-            f"policy_citation={status.policy_citation}",
-            f"snapshot_date={status.snapshot_date}",
-            f"source_sha256={source.body_sha256}",
-            f"ingest_mode={source.ingest_mode}",
-            f"authoritative_param_days={str(authoritative_days)}",
-            f"staged_param_days={str(STAGED_EXTENSION_DAYS)}",
-            f"staged_rule={STAGED_RULE_TEXT}",
-        ]);
-        digest = await sha256_hex(payload);
-        return FreezeResult(state=Live.OK, requested=True, canonical_payload=payload, sha256=digest);
+    async def freeze(patch_id: str) -> ProposalView {
+        return await freeze_proposal(patch_id);
     }
 
-    """Unlock the post-2022 answer key. PENDING: needs P1's reveal endpoint.
+    async def reveal(patch_id: str) -> AnswerKeyView {
+        return await reveal_answer_key(patch_id);
+    }
 
-    Nothing about the historical amendment is shipped in this bundle. The fields
-    stay empty until a real `reveal_answer_key()` returns `unlocked = true`.
-    """
-    async def reveal -> RevealResult {
-        return RevealResult(state=Live.PENDING, requested=True, unlocked=False, note=PENDING_NOTE);
+    async def audit -> AuditCounts {
+        return await audit_counts();
     }
 
     # ---------------- derived view helpers ----------------
 
-    """Join seeded expectations to the baseline replay. Both are in seed order."""
-    def matrix(cases: list[CaseView], baseline: list[TraceView]) -> list[MatrixRow] {
+    """Join the seeded cases to the baseline replay. Both are in seed order.
+
+    `baseline` is empty until the BASELINE stage runs, and the rows come back
+    unevaluated rather than absent - the seven controls stay selectable from
+    the first paint.
+    """
+    def matrix(seeded: list[CaseView], baseline: list[TraceView]) -> list[MatrixRow] {
         rows: list[MatrixRow] = [];
         # `case` is a reserved word in JavaScript and jac2js emits identifiers
         # verbatim, so naming this loop variable `case` compiles clean under
-        # `jac check` and then dies in the Vite bundle. Keep it `seeded`.
-        for (index, seeded) in enumerate(cases) {
+        # `jac check` and then dies in the Vite bundle. Keep it `entry`.
+        for (index, entry) in enumerate(seeded) {
+            expected = str(entry.expected_verdict);
             if index >= len(baseline) {
+                rows.append(MatrixRow(
+                    case_id=entry.case_id,
+                    label=entry.label,
+                    control_kind=entry.control_kind,
+                    before=expected,
+                    after="",
+                    first_failing="",
+                    trace=[],
+                    ok=False,
+                    evaluated=False
+                ));
                 continue;
             }
             view = baseline[index];
-            expected = str(seeded.expected_verdict);
             actual = str(view.verdict);
             rows.append(MatrixRow(
-                case_id=seeded.case_id,
-                label=seeded.label,
-                control_kind=seeded.control_kind,
-                expected_verdict=expected,
-                actual_verdict=actual,
-                first_failing_clause=view.first_failing_clause,
+                case_id=entry.case_id,
+                label=entry.label,
+                control_kind=entry.control_kind,
+                before=expected,
+                after=actual,
+                first_failing=view.first_failing_clause,
                 trace=[step for step in view.trace],
-                agrees=expected == actual
+                ok=expected == actual,
+                evaluated=True
             ));
         }
         return rows;
     }
 
-    """The header count for the current stage. Never a constant - see requirement 5."""
-    def stage_count(
-        stage: DemoStage,
-        rows: list[MatrixRow],
-        broad: RegressionResult,
-        narrow: RegressionResult,
-    ) -> StageCount {
-        if stage == DemoStage.OPENING {
-            return StageCount(known=False, caption="Baseline not run");
+    """The same seven rows read off a RegressionResult instead of the baseline."""
+    def patched_matrix(result: RegressionResult) -> list[MatrixRow] {
+        rows: list[MatrixRow] = [];
+        for row in result.rows {
+            rows.append(MatrixRow(
+                case_id=row.case_id,
+                label=row.label,
+                control_kind=row.control_kind,
+                before=str(row.baseline_verdict),
+                after=str(row.patched_verdict),
+                first_failing=row.patched_first_failing,
+                trace=[step for step in row.patched_trace],
+                ok=row.ok,
+                evaluated=True,
+                changed=row.changed,
+                expectation=row.expectation,
+                note=row.note
+            ));
         }
-        if stage == DemoStage.BROAD_REJECTED {
-            if broad.state == Live.PENDING {
-                return StageCount(known=False, caption="Broad regression pending");
-            }
-            return StageCount(
-                known=True,
-                passing=broad.passing,
-                total=broad.total,
-                caption="Broad repair - controls held"
-            );
-        }
-        if stage == DemoStage.NARROW_ACCEPTED
-            or stage == DemoStage.FROZEN
-            or stage == DemoStage.ANSWER_REVEALED {
-            if narrow.state == Live.PENDING {
-                return StageCount(known=False, caption="Narrow regression pending");
-            }
-            return StageCount(
-                known=True,
-                passing=narrow.passing,
-                total=narrow.total,
-                caption="Narrow repair - controls held"
-            );
-        }
-        agreeing = len([row for row in rows if row.agrees]);
-        return StageCount(
-            known=True,
-            passing=agreeing,
-            total=len(rows),
-            caption="Baseline matches seeded expectation"
-        );
+        return rows;
     }
 
-    """The authoritative day count the repair would change, read off the live ladder."""
+    """The header count for the current stage. Never a constant."""
+    def stage_count(rows: list[MatrixRow], patched: bool) -> StageCount {
+        evaluated = [row for row in rows if row.evaluated];
+        if len(evaluated) == 0 {
+            return StageCount(known=False, caption="Control pack not replayed yet");
+        }
+        holding = len([row for row in evaluated if row.ok]);
+        caption = "Controls holding under the patch"
+            if patched
+            else "Walker verdicts matching the seeded expectation";
+        return StageCount(known=True, passing=holding, total=len(evaluated), caption=caption);
+    }
+
+    """The clause parameter a repair would change, read off the live ladder."""
     def authoritative_days(ladder: list[ClauseView]) -> int {
         best: int = 0;
         for clause in ladder {
@@ -352,16 +258,30 @@ obj:pub EngineClient {
         ];
     }
 
+    """What the advance button offers to do next."""
     def next_label(stage: DemoStage) -> str {
         if stage == DemoStage.OPENING { return "Run baseline"; }
-        if stage == DemoStage.BASELINE { return "Start probe"; }
+        if stage == DemoStage.BASELINE { return "Run probe"; }
         if stage == DemoStage.AGENT_RUNNING { return "Show finding"; }
-        if stage == DemoStage.FINDING { return "Minimise"; }
-        if stage == DemoStage.MINIMISED { return "Test broad repair"; }
+        if stage == DemoStage.FINDING { return "Minimise the defect"; }
+        if stage == DemoStage.MINIMISED { return "Stage repair, test broad"; }
         if stage == DemoStage.BROAD_REJECTED { return "Test narrow repair"; }
         if stage == DemoStage.NARROW_ACCEPTED { return "Freeze proposal"; }
         if stage == DemoStage.FROZEN { return "Reveal answer key"; }
-        return "Demo complete";
+        return "Cycle complete";
+    }
+
+    """What is running, named by the endpoint doing the work."""
+    def busy_label(stage: DemoStage) -> str {
+        if stage == DemoStage.BASELINE { return "replay_control_pack"; }
+        if stage == DemoStage.AGENT_RUNNING { return "run_probe"; }
+        if stage == DemoStage.FINDING { return "reading the probe"; }
+        if stage == DemoStage.MINIMISED { return "minimise_finding"; }
+        if stage == DemoStage.BROAD_REJECTED { return "stage_repair, run_regression"; }
+        if stage == DemoStage.NARROW_ACCEPTED { return "run_regression"; }
+        if stage == DemoStage.FROZEN { return "freeze_proposal"; }
+        if stage == DemoStage.ANSWER_REVEALED { return "reveal_answer_key"; }
+        return "";
     }
 
     """Stage index, used for ordering comparisons in the panels."""
@@ -374,7 +294,7 @@ obj:pub EngineClient {
         return 0;
     }
 
-    """True once the demo has reached `at_least`."""
+    """True once the cycle has reached `at_least`."""
     def reached(stage: DemoStage, at_least: DemoStage) -> bool {
         return self.rank(stage) >= self.rank(at_least);
     }
