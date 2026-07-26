@@ -216,6 +216,46 @@ node FrozenProposal {
     has note: str = "";
 }
 
+node StagingReceipt {
+    """What one drafting attempt actually produced. Written once, never rewritten.
+
+    The `drafted_*` fields are the typed draft **exactly as it arrived**, before
+    deterministic validation had a chance to replace it. That is the whole
+    point of this node existing: `stage_repair` used to hand back a draft
+    rebuilt from the staged `PatchCandidate`, so "the draft agrees with what was
+    staged" was a comparison of the patch with itself and could not fail. On a
+    run where the model's draft was refused, the refused draft vanished
+    entirely and the cached candidate was presented in its place.
+
+    Now the two sides are independent. On the model path the recorded draft and
+    the staged narrow candidate are byte-identical and `agrees_with_staged` says
+    so honestly. On a refused-draft run they differ - the record keeps what the
+    model asked for, the graph keeps what Jac allowed - and the disagreement is
+    the evidence, not a defect.
+
+    `draft_status` is MODEL only when the byLLM draft survived validation.
+    `validation_ok` and `validation_errors` are the deterministic verdict on the
+    recorded draft; `draft_note` is why the run fell back, when it did.
+
+    **APPEND-ONLY.** A second `stage_repair()` returns this record verbatim
+    rather than drafting again or rebuilding it from whatever is on the graph.
+    """
+    has receipt_id: str;
+    has finding_id: str;
+    has origin: str;
+    has draft_status: str;
+    has draft_note: str = "";
+    has validation_ok: bool = False;
+    has validation_errors: list[str] = [];
+    has drafted_target_clause_id: str = "";
+    has drafted_kind: str = "";
+    has drafted_param_days: int = 0;
+    has drafted_text: str = "";
+    has drafted_rationale: str = "";
+    has narrow_patch_id: str = "";
+    has broad_patch_id: str = "";
+}
+
 node CaseBook {
     """Container for the seeded control pack and any generated applicants."""
     has book_id: str = "ead-cases";
@@ -242,6 +282,7 @@ edge Minimises: Finding --> Applicant {}
 edge Patches: PatchCandidate --> Clause {}
 edge Found: Ledger --> Finding {}
 edge Stages: Ledger --> PatchCandidate {}
+edge Records: Ledger --> StagingReceipt {}
 edge Proposes: Finding --> PatchCandidate {}
 edge Freezes: PatchCandidate --> FrozenProposal {}
 

@@ -639,6 +639,149 @@ test "the staged candidate IS the model's draft, byte for byte" {
 }
 
 
+test "the accepted draft is recorded independently of the patch it became" {
+    # agrees_with_staged used to rebuild the draft FROM the staged candidate
+    # and compare the two, which agrees by construction and cannot fail. The
+    # left side now comes from an append-only StagingReceipt written when the
+    # draft arrived, so moving the patch underneath it makes the claim drop.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
+    run = stage_repair();
+
+    assert run.staged;
+    assert run.receipt_id == "S-F-C-001", f"no staging receipt was written: {run.receipt_id!r}";
+    assert run.origin == "MODEL_DRAFT";
+    assert run.draft_status == "MODEL";
+    assert run.validation_errors == [], f"a clean draft recorded errors: {run.validation_errors}";
+    assert run.draft.proposed_param_days == 540;
+
+    shown = draft_repair();
+    assert shown.agrees_with_staged;
+    assert shown.staged_patch_id == "NARROW_ELIGIBLE_540";
+
+    # The independence proof. Move the staged candidate's rationale - a field
+    # the old comparison never looked at - and the receipt does not follow it.
+    patch = [p for p in staged_patches() if p.patch_id == "NARROW_ELIGIBLE_540"][0];
+    keep = patch.rationale;
+    patch.rationale = "Rewritten after staging.";
+    assert not draft_repair().agrees_with_staged,
+        "agrees_with_staged survived the staged patch changing under it - the two sides "
+        + "are still being read from the same place";
+    patch.rationale = keep;
+    assert draft_repair().agrees_with_staged, "restoring the rationale did not restore identity";
+
+    # And the recorded draft is byte-identical to what shipped, on all five fields.
+    recorded = draft_repair().draft;
+    assert recorded.target_clause_id == patch.target_clause_id;
+    assert recorded.kind == patch.kind;
+    assert recorded.proposed_param_days == patch.proposed_param_days;
+    assert recorded.proposed_text == patch.proposed_text;
+    assert recorded.rationale == patch.rationale;
+}
+
+
+test "a refused draft is kept verbatim and never presented as what shipped" {
+    # The model asks to waive the earlier conditions on the wrong rung. The
+    # cached candidate ships - and the refused draft survives on the receipt
+    # instead of being quietly replaced by the one that was allowed.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _mock_draft(
+        540, "C1", "Waive everything for up to 540 days.", "BROAD_UNCONDITIONAL"
+    )});
+    _ = minimise_finding("C-001");
+    run = stage_repair();
+
+    assert run.staged;
+    assert run.origin == "FALLBACK_CACHED";
+    assert run.draft_status == "FALLBACK_CACHED";
+    assert run.receipt_id == "S-F-C-001";
+
+    # The evidence is what the model asked for, not what Jac allowed.
+    assert run.draft.target_clause_id == "C1", f"the refused draft was lost: {run.draft}";
+    assert run.draft.kind == "BROAD_UNCONDITIONAL";
+    assert run.draft.proposed_text == "Waive everything for up to 540 days.";
+    assert len(run.validation_errors) >= 2;
+    assert run.draft_note != "", "a fallback with no explanation is not evidence";
+
+    # What actually shipped is the cached narrow candidate, and the two do not
+    # agree - which is the honest answer, not a defect.
+    staged = [p for p in list_patch_candidates() if p.patch_id == run.narrow_patch_id][0];
+    assert staged.target_clause_id == "C5";
+    assert staged.kind == "NARROW_PARAM";
+    assert not staged.bypasses_predecessors;
+    assert not draft_repair().agrees_with_staged,
+        "a refused draft was reported as identical to the candidate that replaced it";
+}
+
+
+test "a drafting exception is recorded as a fallback, never as a model draft" {
+    # An empty MockLLM queue is how a stalled byLLM call looks from here: the
+    # typed draft raises before it returns. The cycle continues on the cached
+    # candidate and the receipt says why, in the model's absence.
+    llm = MockLLM(model_name="mockllm", config={"outputs": []});
+    _ = minimise_finding("C-001");
+    run = stage_repair();
+
+    assert run.staged, "a stalled draft must not stall the cycle";
+    assert run.origin == "FALLBACK_CACHED";
+    assert run.draft_status == "FALLBACK_CACHED";
+    assert run.receipt_id == "S-F-C-001";
+    assert "did not settle" in run.draft_note,
+        f"the exception was not recorded as the reason: {run.draft_note!r}";
+
+    # No model produced anything, so the recorded draft is the cached one - and
+    # it is the one that shipped, which agrees_with_staged reports honestly
+    # while draft_status keeps saying nobody drafted it.
+    assert run.draft.target_clause_id == "C5";
+    assert run.draft.proposed_param_days == 540;
+    assert run.validation_errors == [];
+    shown = draft_repair();
+    assert shown.agrees_with_staged;
+    assert shown.draft_status == "FALLBACK_CACHED",
+        "a stalled model must never read as a model success";
+
+    staged = [p for p in list_patch_candidates() if p.patch_id == run.narrow_patch_id][0];
+    assert staged.origin == "FALLBACK_CACHED";
+}
+
+
+test "repeating stage_repair returns the original evidence verbatim" {
+    # Idempotence is not just "does not stage twice". The second call must hand
+    # back the run that happened - including a draft that was refused - rather
+    # than a tidier reconstruction from whatever survived onto the graph.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _mock_draft(
+        540, "C1", "Waive everything for up to 540 days.", "BROAD_UNCONDITIONAL"
+    )});
+    _ = minimise_finding("C-001");
+    first = stage_repair();
+    assert first.staged;
+    assert first.origin == "FALLBACK_CACHED";
+
+    # A different model is installed before the repeat. If anything re-drafted,
+    # the evidence below would move.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    second = stage_repair();
+
+    assert second.staged;
+    assert second.receipt_id == first.receipt_id;
+    assert second.origin == first.origin;
+    assert second.draft_status == first.draft_status;
+    assert second.draft_note == first.draft_note;
+    assert second.validation_errors == first.validation_errors;
+    assert second.finding_id == first.finding_id;
+    assert second.narrow_patch_id == first.narrow_patch_id;
+    assert second.broad_patch_id == first.broad_patch_id;
+    assert second.draft.target_clause_id == first.draft.target_clause_id == "C1";
+    assert second.draft.kind == first.draft.kind == "BROAD_UNCONDITIONAL";
+    assert second.draft.proposed_param_days == first.draft.proposed_param_days;
+    assert second.draft.proposed_text == first.draft.proposed_text;
+    assert second.draft.rationale == first.draft.rationale;
+    assert "verbatim" in second.note, f"the repeat call did not say where it read from: {second.note}";
+
+    # One receipt, two candidates, nothing re-drafted.
+    assert len(list_patch_candidates()) == 2;
+}
+
+
 test "a draft the validator refuses never becomes the staged proposal" {
     # The model asks to waive the earlier conditions and to amend the wrong
     # rung. Both are refusals: a model may not author the patch that switches

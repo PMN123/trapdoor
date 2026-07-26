@@ -259,7 +259,7 @@ obj PatchView {
 obj PatchStagingRun {
     has staged: bool;                     # False = nothing staged, read `note`
     has origin: str;                      # narrow candidate's origin, see PatchView
-    has draft: PatchDraft;                # when origin is MODEL_DRAFT this IS the staged patch
+    has draft: PatchDraft;                # the draft AS DRAFTED — see below
     has draft_status: str;                # "MODEL" | "FALLBACK_CACHED"
     has draft_note: str;                  # why it fell back, "" on the model path
     has validation_errors: list[str];     # every reason a draft was refused
@@ -268,6 +268,7 @@ obj PatchStagingRun {
     has broad_patch_id: str;
     has patches: list[PatchView];         # both, staging order
     has note: str;
+    has receipt_id: str;                  # NEW — "S-F-C-001", the staging receipt
 }
 
 obj AuditCounts {
@@ -504,6 +505,31 @@ accepts it, *is* the staged narrow candidate that `run_regression` runs and `fre
 hashes. `agrees_with_staged` now asserts identity rather than coincidence. If
 `draft_status != "MODEL"` — or `PatchView.origin` is `FALLBACK_CACHED` — show `draft_note`: a
 fallback must never read as a model success, same rule as `ProbeRun.agent_status`.
+
+### Staging is backed by an append-only receipt
+
+`stage_repair()` writes one `StagingReceipt` the first time it drafts, and `PatchStagingRun.receipt_id`
+names it (`"S-F-C-001"`). The receipt holds **the typed draft exactly as it arrived**, the
+deterministic validation verdict and its errors, the fallback note, the chosen origin, and the two
+staged ids. It is written once and never rewritten.
+
+Two consequences P2 must render correctly:
+
+1. **`PatchStagingRun.draft` is the draft as drafted, not the candidate that shipped.** On the model
+   path they are the same object's values. **On a refused-draft run they differ** — `draft` is what
+   the model asked for (which may be a `BROAD_UNCONDITIONAL` on the wrong rung), while `patches` and
+   `narrow_patch_id` carry the cached candidate that shipped instead. Render them as two things:
+   *"drafted"* and *"staged"*. Do not label `draft` as the proposal.
+2. **`agrees_with_staged` can now legitimately be `false`.** It compares the receipt's recorded draft
+   against the staged `PatchCandidate` on all five fields — target, kind, parameter, text and
+   **rationale** — from two independent sources. It was previously computed by rebuilding the draft
+   *from* that same patch, so it agreed by construction and skipped `rationale` entirely. A `false`
+   on a `FALLBACK_CACHED` run is the correct, informative answer: the model's draft is not what is
+   being regressed.
+
+Repeat `stage_repair()` calls return every one of those evidence fields **verbatim** from the
+receipt — nothing is re-drafted and nothing is reconstructed from the graph. Only `note` changes, to
+say the run was read back rather than performed.
 
 What the model still cannot do, enforced in Jac rather than by prompt: it cannot pick which clause
 is amended (only the rung the counterexample failed at), cannot author a `BROAD_UNCONDITIONAL`

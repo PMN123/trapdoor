@@ -94,8 +94,8 @@ import from engine.policy {
     Contains, Finding, Found, FrozenProposal, Freezes, Guards,
     Holds, Invariant, Ledger, Logged, Minimises, Outcome, PatchCandidate,
     PatchOverlay, PatchStatus, Patches, Policy, Precedes,
-    Produced, ProposalFacts, Proposes, Source, Sourced, Stages,
-    Verdict
+    Produced, ProposalFacts, Proposes, Records, Source, Sourced, Stages,
+    StagingReceipt, Verdict
 }
 
 # --------------------------------------------------------------------------
@@ -870,10 +870,17 @@ obj PatchStagingRun {
     that no completed 1-minimal finding exists yet, or that the draft failed
     validation and `validation_errors` lists every reason.
 
-    `draft` is not a preview of the staged candidate. When `origin` is
-    MODEL_DRAFT it IS the staged candidate: the same parameter, the same text
-    and the same rationale are on the `PatchCandidate` node the regression
-    reads and the freeze hashes.
+    `draft` is not a preview of the staged candidate, and it is not rebuilt
+    from it either. It is read back from the append-only `StagingReceipt`
+    written when the draft first arrived. When `origin` is MODEL_DRAFT it IS
+    the staged candidate: the same parameter, the same text and the same
+    rationale are on the `PatchCandidate` node the regression reads and the
+    freeze hashes. When the draft was **refused**, `draft` is the refused draft
+    - what the model actually asked for - while the graph carries the cached
+    candidate that shipped instead. The two disagreeing is the evidence.
+
+    `receipt_id` names that record. It is `""` only on a graph that carries
+    staged candidates from before receipts existed.
     """
     has staged: bool;
     has origin: str;
@@ -886,6 +893,7 @@ obj PatchStagingRun {
     has broad_patch_id: str;
     has patches: list[PatchView];
     has note: str;
+    has receipt_id: str = "";
 }
 
 # ==========================================================================
@@ -1818,27 +1826,123 @@ def _refused_staging(note: str, errors: list[str]) -> PatchStagingRun {
         narrow_patch_id="",
         broad_patch_id="",
         patches=[],
-        note=note
+        note=note,
+        receipt_id=""
     );
 }
 
 
-def _staging_view(
-    narrow: PatchCandidate, broad: PatchCandidate, draft_note: str, errors: list[str], note: str
-) -> PatchStagingRun {
-    status = "MODEL" if narrow.origin == ORIGIN_MODEL else "FALLBACK_CACHED";
+"""Every staging receipt on the ledger. Empty until a repair has been drafted."""
+def _stored_receipts -> list[StagingReceipt] {
+    ledgers = [root --> [?:Ledger]];
+    if len(ledgers) == 0 {
+        return [];
+    }
+    return [ledgers[0] ->:Records:-> [?:StagingReceipt]];
+}
+
+
+"""Write the drafting evidence once. A second call hands back the first record.
+
+Append-only for the same reason the freeze is: evidence that can be rewritten
+after the fact is not evidence. What is recorded is the draft **as it arrived**
+- before validation could replace it - together with the deterministic verdict
+on it, why the run fell back if it did, the origin that was chosen and the ids
+that were staged.
+"""
+def _record_staging(
+    finding: Finding,
+    origin: str,
+    draft_note: str,
+    errors: list[str],
+    drafted: PatchDraft,
+    narrow_patch_id: str,
+    broad_patch_id: str
+) -> list[StagingReceipt] {
+    existing = _stored_receipts();
+    if len(existing) > 0 {
+        return existing;
+    }
+    ledgers = [root --> [?:Ledger]];
+    if len(ledgers) == 0 {
+        return [];
+    }
+    receipt = StagingReceipt(
+        receipt_id=f"S-{finding.finding_id}",
+        finding_id=finding.finding_id,
+        origin=origin,
+        draft_status="MODEL" if origin == ORIGIN_MODEL else "FALLBACK_CACHED",
+        draft_note=draft_note,
+        # `validate_draft` sets ok to exactly this, so the two cannot drift.
+        validation_ok=len(errors) == 0,
+        validation_errors=errors,
+        drafted_target_clause_id=drafted.target_clause_id,
+        drafted_kind=drafted.kind,
+        drafted_param_days=drafted.proposed_param_days,
+        drafted_text=drafted.proposed_text,
+        drafted_rationale=drafted.rationale,
+        narrow_patch_id=narrow_patch_id,
+        broad_patch_id=broad_patch_id
+    );
+    ledgers[0] +>:Records:+> receipt;
+    return [receipt];
+}
+
+
+"""The staging run as the receipt recorded it. The only path that returns a draft.
+
+Both the first call and every repeat call read the draft, the validation
+verdict, the fallback note, the origin and the staged ids from here, so a
+second `stage_repair()` reports the run that happened rather than a version of
+it reconstructed from whatever survived onto the graph.
+"""
+def _staging_view_from_receipt(receipt: StagingReceipt, note: str) -> PatchStagingRun {
+    return PatchStagingRun(
+        staged=True,
+        origin=receipt.origin,
+        draft=PatchDraft(
+            target_clause_id=receipt.drafted_target_clause_id,
+            kind=receipt.drafted_kind,
+            proposed_param_days=receipt.drafted_param_days,
+            proposed_text=receipt.drafted_text,
+            rationale=receipt.drafted_rationale
+        ),
+        draft_status=receipt.draft_status,
+        draft_note=receipt.draft_note,
+        validation_errors=[item for item in receipt.validation_errors],
+        finding_id=receipt.finding_id,
+        narrow_patch_id=receipt.narrow_patch_id,
+        broad_patch_id=receipt.broad_patch_id,
+        patches=[_patch_view(item) for item in staged_patches()],
+        note=note,
+        receipt_id=receipt.receipt_id
+    );
+}
+
+
+"""Candidates on the graph with no receipt behind them - a pre-receipt graph.
+
+Reported honestly rather than papered over: the draft is reconstructed from the
+staged candidate, `receipt_id` is blank, and `draft_repair` will not claim
+identity because there is no independent record to compare against.
+"""
+def _staging_view_without_receipt(narrow: PatchCandidate, broad: PatchCandidate) -> PatchStagingRun {
     return PatchStagingRun(
         staged=True,
         origin=narrow.origin,
         draft=_draft_of(narrow),
-        draft_status=status,
-        draft_note=draft_note,
-        validation_errors=errors,
+        draft_status="MODEL" if narrow.origin == ORIGIN_MODEL else "FALLBACK_CACHED",
+        draft_note="",
+        validation_errors=[],
         finding_id=narrow.finding_id,
         narrow_patch_id=narrow.patch_id,
         broad_patch_id=broad.patch_id,
         patches=[_patch_view(item) for item in staged_patches()],
-        note=note
+        note="Already staged, but this graph carries no staging receipt - it was staged "
+            + "before drafting evidence was recorded. The draft below is reconstructed from "
+            + "the staged candidate, so it cannot evidence what the model asked for. Run "
+            + "`jac clean --all --force` and replay the cycle for a run with provenance.",
+        receipt_id=""
     );
 }
 
@@ -1856,11 +1960,20 @@ def:pub stage_repair -> PatchStagingRun {
     narrows = [item for item in already if not item.bypasses_predecessors];
     broads = [item for item in already if item.bypasses_predecessors];
     if len(narrows) > 0 and len(broads) > 0 {
-        return _staging_view(
-            narrows[0], broads[0], "", [],
-            "Already staged. The candidate below is the one on the graph - staging is "
-                + "idempotent, so nothing was re-drafted and the frozen digest is stable."
-        );
+        # Idempotent, and the evidence comes back verbatim. The receipt is
+        # append-only, so a repeat call reports the drafting run that actually
+        # happened - including a draft that was refused - rather than
+        # rebuilding a tidier one from the candidate that shipped.
+        kept = _stored_receipts();
+        if len(kept) > 0 {
+            return _staging_view_from_receipt(
+                kept[0],
+                "Already staged. Nothing was re-drafted, the frozen digest is stable, and "
+                    + "the draft, validation verdict and fallback note below are read back "
+                    + f"verbatim from staging receipt {kept[0].receipt_id}."
+            );
+        }
+        return _staging_view_without_receipt(narrows[0], broads[0]);
     }
 
     # Gate one: a completed 1-minimal counterexample must already exist. This
@@ -1913,6 +2026,19 @@ def:pub stage_repair -> PatchStagingRun {
         draft = _cached_draft(target);
     }
 
+    # The draft exactly as it arrived, taken before validation can replace it.
+    # This copy is what the receipt records and what `agrees_with_staged` is
+    # measured against. Reading it back off the staged candidate afterwards -
+    # which is what this code used to do - compares the patch with itself and
+    # cannot fail, and it throws away a refused draft entirely.
+    drafted = PatchDraft(
+        target_clause_id=draft.target_clause_id,
+        kind=draft.kind,
+        proposed_param_days=draft.proposed_param_days,
+        proposed_text=draft.proposed_text,
+        rationale=draft.rationale
+    );
+
     # Gate two: Jac decides whether the draft is admissible. A model that
     # targets the wrong rung, asks to waive earlier conditions, or proposes a
     # number that cannot resolve the counterexample is refused here - and the
@@ -1955,9 +2081,18 @@ def:pub stage_repair -> PatchStagingRun {
         + "shares the proposal's numbers and differs only in scope. Both are STAGED; "
         + "neither is active.";
     if origin != ORIGIN_MODEL {
-        note = "Staged from the cached fallback, not from the model. " + note;
+        note = "Staged from the cached fallback, not from the model. The draft below is what "
+            + "was actually drafted, which is not what shipped. " + note;
     }
-    return _staging_view(made[1], made[0], draft_note, errors, note);
+
+    receipts = _record_staging(
+        finding, origin, draft_note, errors, drafted,
+        made[1].patch_id, made[0].patch_id
+    );
+    if len(receipts) == 0 {
+        return _staging_view_without_receipt(made[1], made[0]);
+    }
+    return _staging_view_from_receipt(receipts[0], note);
 }
 
 
@@ -1980,13 +2115,24 @@ def:pub draft_repair -> PatchDraftRun {
             + "runs and the freeze hashes. The model still decides nothing: only the "
             + "Regress walker can accept a patch, and no Clause was written.";
     }
+    # Two independent sources, compared on all five fields a draft carries.
+    # The left side is the append-only staging receipt written when the draft
+    # arrived; the right side is the `PatchCandidate` node the regression reads
+    # and the freeze hashes. The previous version rebuilt the left side FROM
+    # the right side, so it agreed with itself by construction and silently
+    # skipped `rationale`. With no receipt on the graph there is no independent
+    # record, and identity is not claimed.
     staged = [item for item in staged_patches() if item.patch_id == staging.narrow_patch_id];
+    receipts = _stored_receipts();
     agrees = False;
-    if len(staged) > 0 {
-        agrees = staging.draft.proposed_param_days == staged[0].proposed_param_days
-            and staging.draft.target_clause_id == staged[0].target_clause_id
-            and staging.draft.kind == staged[0].kind
-            and staging.draft.proposed_text == staged[0].proposed_text;
+    if len(staged) > 0 and len(receipts) > 0 {
+        candidate = staged[0];
+        recorded = receipts[0];
+        agrees = recorded.drafted_target_clause_id == candidate.target_clause_id
+            and recorded.drafted_kind == candidate.kind
+            and recorded.drafted_param_days == candidate.proposed_param_days
+            and recorded.drafted_text == candidate.proposed_text
+            and recorded.drafted_rationale == candidate.rationale;
     }
     return PatchDraftRun(
         draft=staging.draft,
