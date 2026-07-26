@@ -1,322 +1,431 @@
+/* This panel is the one that scrolls itself: it is a stack of evidence cards of
+   unpredictable length, with no single list to delegate a scroller to. It
+   therefore sets no `overflow` of its own and adds no inner scroller - the
+   canonical payload wraps rather than scrolling, so the panel never nests two. */
 @scope (.repair-panel) {
-/* MINIMISED has to be visible from across the room, not just a state change in
-   the data: the panel takes an accent border and a doubled inner ring. No outer
-   glow - the ring is the signal and it survives a screenshot. */
-:scope.minimising {
-  background: #141026;
-  border-color: #8b6cbb;
-  box-shadow: inset 0 0 0 2px #8b6cbb;
-}
-
-:scope.minimising .panel-heading h2::after {
-  color: #d3bcff;
-  content: " MINIMISING";
-  font-size: 18px;
-  letter-spacing: 0.1em;
-}
-
-.param-compare {
-  align-items: center;
-  background: #0f1720;
-  border: 1px solid #33414e;
+.authoritative-chip {
+  border: 2px solid #a4802f;
   border-radius: 6px;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  padding: 8px 12px;
-}
-
-.param small {
-  display: block;
-  font-size: 14px;
+  color: #ffd479;
+  font-size: var(--fs-body);
   font-weight: 900;
-  letter-spacing: 0.07em;
+  padding: 1px 10px;
+  white-space: nowrap;
 }
 
-.param strong {
-  display: block;
-  font-size: 26px;
-  font-weight: 1000;
-  line-height: 1.1;
+.stage-idle,
+.idle-note {
+  color: #93a3b1;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  margin: 0;
 }
 
-.param.authoritative small {
-  color: #7fd4ff;
-}
+/* ---------------------------------------------------------------- cards */
 
-.param.authoritative strong {
-  color: #dff2ff;
-}
-
-/* Staged is a number this client chose. It is tinted differently from the
-   authoritative value on purpose - they must never read as the same kind. */
-.param.staged small {
-  color: #ffc46b;
-}
-
-.param.staged strong {
-  color: #ffdca6;
-}
-
-.param-arrow {
-  color: #7f93a3;
-  font-size: 24px;
-}
-
-.repair-card {
-  border: 1px solid #33414e;
-  border-left-width: 6px;
+.evidence-card {
+  background: #101a24;
+  border: 1px solid #35424f;
+  border-left-width: 5px;
   border-radius: 6px;
-  padding: 8px 12px;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 11px;
 }
 
-.repair-card.minimal {
-  animation: minimal-in 260ms ease-out;
-  border-left-color: #8b6cbb;
-  border-left-style: solid;
-}
-
-@keyframes minimal-in {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .repair-card.minimal {
-    animation: none;
-  }
-}
-
-/* Broad is the repair that breaks controls - doubled edge, same as every other
-   rejection in the UI. */
-.repair-card.broad {
-  border-left-color: #ff6b5e;
-  border-left-style: double;
-}
-
-.repair-card.narrow {
-  border-left-color: #45a87a;
-  border-left-style: solid;
-}
-
-/* Not run yet. Dotted is the not-run edge, and it has to outrank the outcome
-   edges above - a card that has never run must not wear a verdict. Kept last
-   deliberately: same specificity, later wins. 0.55 opacity took the body copy
-   below readable contrast, so the state is carried by the edge instead. */
-.repair-card.muted {
-  border-left-color: #55646f;
-  border-left-style: dotted;
-  opacity: 0.75;
-}
-
-.repair-title {
+.card-head {
   align-items: center;
   display: flex;
   gap: 10px;
   justify-content: space-between;
 }
 
-.repair-title strong {
-  font-size: 18px;
-  line-height: 1.2;
+.card-head strong {
+  font-size: var(--fs-evidence);
 }
 
-/* ACCEPTED / REJECTED / PENDING / NOT RUN - the card's verdict. */
-.repair-title span {
-  border-radius: 999px;
-  font-size: 22px;
+/* One status vocabulary for the whole panel, matching the demo legend:
+   solid accepted, double rejected, dashed fallback, dotted not run/locked. */
+.card-status {
+  border-radius: 6px;
+  font-size: var(--fs-verdict);
   font-weight: 1000;
   letter-spacing: 0.05em;
-  padding: 2px 10px;
+  padding: 0 10px;
   white-space: nowrap;
 }
 
-.broad .repair-title span {
-  background: #2a1114;
-  border: 3px double #d0666f;
-  color: #ff9a8b;
-}
-
-.narrow .repair-title span {
+.card-status.accepted {
   background: #0d2018;
-  border: 1px solid #45a87a;
-  color: #6ee7a8;
+  border: 2px solid #45a87a;
+  color: var(--pass);
 }
 
-.minimal .repair-title span {
-  background: #241a38;
-  border: 1px solid #8b6cbb;
-  color: #d3bcff;
+.card-status.rejected {
+  background: #2a1114;
+  border: 3px double #d1626a;
+  color: var(--fail);
 }
 
-.repair-card p {
-  color: #c3d3df;
-  font-size: 16px;
+.card-status.review,
+.card-status.fallback {
+  background: #2c2312;
+  border: 2px dashed #b3902f;
+  color: var(--review);
+}
+
+.card-status.not-run,
+.card-status.locked {
+  border: 2px dotted #55636f;
+  color: #93a3b1;
+  font-size: var(--fs-evidence);
+}
+
+.evidence-card.accepted {
+  border-left-color: #45a87a;
+  border-left-style: solid;
+}
+
+.evidence-card.rejected {
+  border-left-color: #ff6b5e;
+  border-left-style: double;
+}
+
+.evidence-card.idle,
+.evidence-card.locked {
+  border-left-color: #3f4c58;
+  border-left-style: dotted;
+}
+
+.evidence-card.finding,
+.evidence-card.staging {
+  border-left-color: #5fa8c9;
+}
+
+.evidence-card.revealed {
+  border-left-color: #7fd4ff;
+  border-left-style: solid;
+}
+
+.card-patch-id {
+  color: #bfe9ff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+
+.card-reject {
+  color: #ffd8d2;
+  font-size: var(--fs-body);
   line-height: 1.3;
-  margin: 5px 0 0;
+  margin: 0;
 }
 
-.repair-evidence {
-  display: block;
-  font-size: 18px;
-  margin-top: 6px;
+/* --------------------------------------------------------------- datums */
+
+.datum-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.datum {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.datum small {
+  color: #7f93a3;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.datum span {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* -------------------------------------------------------------- finding */
+
+.finding-summary {
+  color: #cfdde7;
+  font-size: var(--fs-body);
+  line-height: 1.35;
+  margin: 0;
 }
 
 .fact-list {
-  color: #e6eef4;
   display: flex;
   flex-direction: column;
-  font-size: 18px;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* A fact the minimiser could delete and a fact it could not are different
+   kinds of evidence, so they differ by border style as well as by hue. */
+.fact {
+  border-left: 4px solid #3f4c58;
+  border-radius: 6px;
+  display: grid;
+  gap: 0 8px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 2px 8px;
+}
+
+.fact.kept {
+  background: #0d2018;
+  border-left-color: #45a87a;
+  border-left-style: solid;
+}
+
+.fact.dropped {
+  border-left-style: dotted;
+  opacity: 0.85;
+}
+
+.fact-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-body);
+  font-weight: 900;
+}
+
+.fact-value {
+  font-size: var(--fs-body);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fact-role {
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.fact.kept .fact-role {
+  color: var(--pass);
+}
+
+.fact.dropped .fact-role {
+  color: #93a3b1;
+}
+
+.fact-why {
+  color: #a9bccb;
+  font-size: var(--fs-label);
+  grid-column: 2 / -1;
+  line-height: 1.25;
+}
+
+.audit-note {
+  color: #a9bccb;
+  font-size: var(--fs-label);
+  line-height: 1.3;
+  margin: 0;
+}
+
+/* ------------------------------------------------- drafted versus staged */
+
+.fallback-note {
+  background: #2c2312;
+  border-left: 4px dashed #b3902f;
+  border-radius: 6px;
+  color: #ffe3ab;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  margin: 0;
+  padding: 4px 9px;
+}
+
+/* Two columns, because they are two objects. A refused draft and the cached
+   candidate that shipped in its place must never read as the same thing. */
+.draft-vs-staged {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.side {
+  border: 1px solid #35424f;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
   gap: 3px;
-  margin: 6px 0 0;
-  padding-left: 22px;
+  padding: 5px 9px;
 }
 
-/* Pending is a first-class state with its own colour so it can never be
-   mistaken for a result. */
-.pending-note {
-  background: #241c0c !important;
-  border-left: 4px solid #c39534;
-  border-radius: 6px;
-  color: #ffc46b !important;
-  font-size: 16px !important;
-  font-weight: 800;
-  padding: 6px 10px;
+.side.drafted {
+  border-style: dashed;
 }
 
-.muted-note {
-  color: #93a3b1 !important;
-  font-size: 16px !important;
+.side.staged {
+  border-color: #4b86a4;
 }
 
-.hash-area {
-  background: #0f1720;
-  border: 1px solid #33414e;
-  border-radius: 6px;
-  padding: 7px 11px;
-}
-
-.hash-area > span {
+.side-head {
   color: #7f93a3;
-  font-size: 14px;
+  font-size: var(--fs-label);
   font-weight: 900;
   letter-spacing: 0.1em;
 }
 
-.hash-area code {
-  color: #93a3b1;
-  display: block;
+.side-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.side-text {
+  color: #cfdde7;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.validation-errors {
+  color: #ffd8d2;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-body);
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* ----------------------------------------------------------------- seal */
+
+.seal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.seal-label {
+  color: #7f93a3;
+  font-size: var(--fs-label);
+  font-weight: 800;
+}
+
+/* 64 hex characters is the claim, so it is set at verdict size and allowed to
+   wrap rather than being truncated into an unverifiable prefix. */
+.seal-hash {
+  color: #bfe9ff;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 18px;
+  font-size: var(--fs-evidence);
+  font-weight: 700;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
-.hash-area code.live-hash {
-  color: #9fe0ff;
-  font-size: 18px;
-  font-weight: 700;
-}
-
 .payload summary {
-  color: #a9bccb;
+  color: #9fc6da;
   cursor: pointer;
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.payload summary:hover {
-  color: #dceaf3;
+  font-size: var(--fs-body);
+  font-weight: 800;
 }
 
 .payload pre {
-  background: #05080d;
+  background: #0a1119;
   border: 1px solid #2c3a47;
   border-radius: 6px;
   color: #cfdde7;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 14px;
-  line-height: 1.4;
-  margin: 5px 0 0;
-  padding: 8px 10px;
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  padding: 7px 9px;
   white-space: pre-wrap;
-  word-break: break-all;
 }
 
-/* Not pinned. Tried sticky-bottom here and it cost ~150px of a ~340px panel at
-   1280x720, which pushed the repair cards - the actual evidence - out of view
-   to keep a "LOCKED" label on screen. This panel scrolls as one unit instead.
-   Keeping the key visible alongside the cards needs markup P1 owns. */
-.answer-key {
+/* ----------------------------------------------------------- answer key */
+
+.lock-reason {
+  background: #171d24;
+  border-left: 4px dotted #7f93a3;
   border-radius: 6px;
-  padding: 8px 12px;
+  color: #cfdde7;
+  font-size: var(--fs-body);
+  line-height: 1.35;
+  margin: 0;
+  padding: 5px 10px;
 }
 
-/* Locked / pending / revealed is a verdict on whether the demo has earned the
-   answer yet, so it sits at verdict size with a dotted-dashed-solid edge. */
-.answer-key > span {
-  display: block;
-  font-size: 22px;
-  font-weight: 1000;
-  letter-spacing: 0.06em;
-}
-
-.answer-key.locked {
-  background: #10161d;
-  border: 1px dotted #55646f;
-}
-
-.answer-key.locked > span {
-  color: #93a3b1;
-}
-
-.answer-key.pending {
-  background: #241c0c;
-  border: 1px dashed #c39534;
-}
-
-.answer-key.pending > span {
-  color: #ffc46b;
-}
-
-.answer-key.revealed {
-  background: #101f2c;
-  border: 1px solid #4b86a4;
-}
-
-.answer-key.revealed > span {
-  color: #7fd4ff;
-}
-
-.key-claim {
-  color: #eaf6fd !important;
-  font-size: 20px !important;
-  font-weight: 900;
-}
-
-.key-citation {
-  color: #9fe0ff !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 16px !important;
-}
-
-.key-dims {
-  color: #dceaf3;
+.key-body {
   display: flex;
   flex-direction: column;
-  font-size: 18px;
-  gap: 2px;
-  margin: 6px 0 0;
-  padding-left: 22px;
+  gap: 6px;
 }
 
-/* The caveat ships with the claim. A retrodiction that hides its limits is a
-   claim we are not entitled to make. */
+/* The claim label is a contract string. It is rendered verbatim and is never
+   restated, abbreviated, or turned into a rate. */
+.key-claim {
+  color: #bfe9ff;
+  font-size: var(--fs-verdict);
+  font-weight: 900;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.key-comparison {
+  color: #e6f1f8;
+  font-size: var(--fs-evidence);
+  line-height: 1.3;
+  margin: 0;
+}
+
+/* Two columns, never one tick: the comparison is graded on four dimensions and
+   reducing it to a single mark would overstate the result. */
+.grade-columns {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.grade {
+  border: 1px solid #35424f;
+  border-left-width: 4px;
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+
+.grade.matched {
+  background: #0d2018;
+  border-left-color: #45a87a;
+  border-left-style: solid;
+}
+
+.grade.missed {
+  background: #2a1114;
+  border-left-color: #ff6b5e;
+  border-left-style: double;
+}
+
+.grade ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 3px 0 0;
+  padding-left: 17px;
+}
+
+.grade li {
+  font-size: var(--fs-body);
+  line-height: 1.3;
+}
+
 .key-caveat {
-  border-left: 4px solid #c39534;
-  color: #ffd9a0 !important;
-  font-size: 16px !important;
+  border-left: 3px solid #5b6c7a;
+  color: #cfdde7;
+  font-size: var(--fs-body);
   line-height: 1.35;
-  margin-top: 8px !important;
-  padding-left: 10px;
+  margin: 0;
+  padding: 2px 0 2px 9px;
 }
 }

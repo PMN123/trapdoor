@@ -1,40 +1,139 @@
+/* The panel is the single scroller. The table does not scroll separately,
+   because the selected control's record sits below it and a viewer needs to
+   reach both with one gesture. */
 @scope (.matrix-panel) {
-/* The table is the only scroller. The panel does not also scroll, so the count
-   chip and the caption that says which run it describes never leave the top. */
-:scope.panel {
-  overflow: hidden;
-}
-
 .matrix-count {
-  background: #0d2018;
-  border: 1px solid #45a87a;
-  border-radius: 999px;
-  color: #6ee7a8;
-  font-size: 22px;
+  border: 2px solid #4b86a4;
+  border-radius: 6px;
+  color: #d3f0ff;
+  font-size: var(--fs-verdict);
   font-weight: 1000;
-  padding: 2px 14px;
+  padding: 1px 12px;
   white-space: nowrap;
 }
 
-/* No count exists yet - do not dress an absence up as a score. Dotted is the
-   not-run edge everywhere in this UI. */
+/* Nothing counted yet is dotted, the demo-wide "not run" style. */
 .matrix-count.unknown {
-  background: #141c24;
-  border: 1px dotted #55646f;
+  border-style: dotted;
   color: #93a3b1;
+  font-size: var(--fs-evidence);
 }
 
 .matrix-caption {
-  color: #a9bccb;
+  color: var(--ink-dim);
   flex: 0 0 auto;
-  font-size: 16px;
+  font-size: var(--fs-body);
   margin: 0;
 }
 
+/* The synthetic-data disclosure is a standing claim about what these records
+   are, so it is body text with a rule beside it, not a dismissible chip. */
+.synthetic-label {
+  border-left: 3px solid #5b6c7a;
+  color: #a9bccb;
+  flex: 0 0 auto;
+  font-size: var(--fs-label);
+  line-height: 1.3;
+  margin: 0;
+  padding: 2px 0 2px 9px;
+}
+
+.matrix-error {
+  background: #2a1114;
+  border-left: 5px solid #ff6b5e;
+  border-radius: 6px;
+  color: #ffd8d2;
+  flex: 0 0 auto;
+  font-size: var(--fs-body);
+  margin: 0;
+  padding: 7px 11px;
+}
+
+/* ------------------------------------------------- regression under test */
+
+.patch-summary {
+  background: #101a24;
+  border: 1px solid #3a4c5c;
+  border-radius: 6px;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 11px;
+}
+
+.patch-summary-head {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.patch-summary-head code {
+  color: #bfe9ff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-evidence);
+  overflow-wrap: anywhere;
+}
+
+.patch-status {
+  border-radius: 6px;
+  font-size: var(--fs-verdict);
+  font-weight: 1000;
+  letter-spacing: 0.05em;
+  padding: 1px 11px;
+  white-space: nowrap;
+}
+
+.patch-status.accepted {
+  background: #0d2018;
+  border: 2px solid #45a87a;
+  color: var(--pass);
+}
+
+.patch-status.rejected {
+  background: #2a1114;
+  border: 3px double #d1626a;
+  color: var(--fail);
+}
+
+.patch-summary-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+
+.patch-reject {
+  color: #ffd8d2;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.case-field,
+.patch-summary-facts .case-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.case-field small {
+  color: #7f93a3;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.case-field span {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------- the table */
+
 .table-wrap {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
+  flex: 0 0 auto;
 }
 
 table {
@@ -43,114 +142,222 @@ table {
 }
 
 thead th {
-  background: #0a1119;
+  border-bottom: 2px solid #3a4c5c;
   color: #7f93a3;
-  font-size: 14px;
+  font-size: var(--fs-label);
   font-weight: 900;
   letter-spacing: 0.06em;
-  line-height: 1.15;
-  padding: 4px 8px;
-  position: sticky;
+  padding: 3px 6px;
   text-align: left;
-  top: 0;
-}
-
-/* The verdict and trace columns shrink-wrap their chips so the case label gets
-   the leftover width instead of wrapping to four lines and pushing rows off
-   the bottom of the panel. The headings are allowed to wrap - a two-line
-   column head costs 18px once; a four-line label costs it on every row. */
-thead th:not(:first-child) {
-  width: 1%;
-}
-
-tbody tr {
-  border-top: 1px solid #26323d;
 }
 
 tbody td {
-  padding: 6px 8px;
-  vertical-align: middle;
+  border-bottom: 1px solid #232f3a;
+  padding: 3px 6px;
+  vertical-align: top;
 }
 
-tbody td strong {
-  display: block;
-  font-size: 18px;
-  letter-spacing: 0.02em;
+.cell-select {
+  padding: 2px;
+  width: 44%;
 }
 
-tbody td span {
-  color: #c3d3df;
-  display: block;
-  font-size: 16px;
+/* The whole first cell is the control - making it a real button is what makes
+   the row tab-reachable and gives it the demo-wide focus ring for free. */
+.row-select {
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 4px solid transparent;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 0 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 4px 8px;
+  text-align: left;
+  width: 100%;
+}
+
+.row-select:hover:not(:disabled) {
+  background: #16222d;
+  border-color: #4b86a4;
+}
+
+.row-select:disabled {
+  cursor: progress;
+}
+
+.row-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-evidence);
+  font-weight: 1000;
+}
+
+.row-label {
+  font-size: var(--fs-body);
   line-height: 1.2;
+  min-width: 0;
 }
 
-tbody td em {
-  color: #7f93a3;
-  font-size: 14px;
-  font-style: normal;
+.row-kind {
+  color: #8ba3b4;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  grid-column: 2;
+  letter-spacing: 0.04em;
+}
+
+.row-marker {
+  color: #bfe9ff;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  grid-column: 2;
+  letter-spacing: 0.08em;
+}
+
+.row-busy {
+  color: var(--pending);
+}
+
+/* Selection is a structural outline plus the word SELECTED, never colour
+   alone: the solid left bar survives greyscale and a projector. */
+.control-row.selected .row-select {
+  background: #14232f;
+  border-color: #5fa8c9;
+  border-left-color: #7fd4ff;
+  outline: 2px solid #5fa8c9;
+  outline-offset: -2px;
+}
+
+/* A row the patch moved is the one row of seven worth finding. */
+.control-row.changed td {
+  background: #101f2b;
+}
+
+.control-row.changed .cell-select {
+  border-left: 4px solid #7fd4ff;
+}
+
+.changed-flag {
+  background: #12303f;
+  border: 1px solid #5fa8c9;
+  border-radius: 6px;
+  color: #bfe9ff;
+  display: block;
+  font-size: var(--fs-label);
   font-weight: 900;
   letter-spacing: 0.06em;
+  margin-top: 2px;
+  padding: 0 6px;
+  width: fit-content;
 }
 
-/* A verdict is the largest thing in its cell - it is the answer the row exists
-   to deliver. Each verdict also carries its own border-style. */
+/* A control that failed its expectation is doubled, matching the demo legend. */
+.control-row.breach td {
+  background: #211013;
+}
+
 .verdict {
   border-radius: 6px;
-  display: inline-block !important;
-  font-size: 22px !important;
+  display: inline-block;
+  font-size: var(--fs-evidence);
   font-weight: 1000;
-  padding: 2px 10px;
+  letter-spacing: 0.03em;
+  padding: 0 7px;
+  white-space: nowrap;
 }
 
-.eligible {
-  background: #0d2018;
-  border: 1px solid #45a87a;
-  color: #6ee7a8 !important;
+.verdict.eligible {
+  border: 2px solid #45a87a;
+  color: var(--pass);
 }
 
-.denied {
-  background: #2a1114;
-  border: 3px double #d0666f;
-  color: #ff9a8b !important;
+.verdict.denied {
+  border: 3px double #d1626a;
+  color: var(--fail);
 }
 
-.review {
-  background: #3a2d10;
-  border: 1px dashed #c39534;
-  color: #ffd479 !important;
+.verdict.review {
+  border: 2px dashed #b3902f;
+  color: var(--review);
 }
 
-.locked-result {
-  border: 1px dotted #55646f;
-  border-radius: 6px;
-  color: #93a3b1 !important;
-  display: inline-block !important;
-  font-size: 22px !important;
-  font-weight: 900;
-  padding: 2px 10px;
+.verdict.unrun {
+  border: 2px dotted #55636f;
+  color: #93a3b1;
 }
 
-tbody td small {
-  color: #dbe7ef;
-  display: block;
-  font-size: 18px;
-  font-weight: 900;
+.cell-trace {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
-/* The walked path is supporting metadata here - the ladder panel is where it
-   is read as evidence, at evidence size. */
-.trace-cell {
-  color: #8fa2b1 !important;
+.first-fail {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 14px !important;
-  font-weight: 600 !important;
+  font-size: var(--fs-evidence);
+  font-weight: 900;
 }
 
-/* A row where the walker disagreed with the seeded expectation is the loudest
-   thing on the screen - that is a broken control, not a styling nicety. */
-.disagrees {
-  background: #2a1114;
-  outline: 2px solid #ff6b5e;
+.trace-cell {
+  color: #9fc6da;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-label);
+}
+
+.row-expectation {
+  color: #8ba3b4;
+  font-size: var(--fs-label);
+  font-weight: 800;
+}
+
+.row-note {
+  color: #a9bccb;
+  font-size: var(--fs-label);
+  line-height: 1.25;
+}
+
+/* -------------------------------------------------- the selected record */
+
+.case-detail {
+  background: #101a24;
+  border: 1px solid #3a4c5c;
+  border-radius: 6px;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 11px;
+}
+
+.case-detail-head {
+  align-items: baseline;
+  column-gap: 9px;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.case-detail-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-evidence);
+  font-weight: 1000;
+}
+
+.case-detail-label {
+  font-size: var(--fs-body);
+}
+
+.case-fields {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.case-notes {
+  color: #cfdde7;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  margin: 0;
 }
 }

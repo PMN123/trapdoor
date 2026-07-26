@@ -6,6 +6,24 @@
   padding-bottom: 0;
 }
 
+/* The attempt id sits beside the heading rather than above it as an eyebrow:
+   it is the one piece of identifying metadata this panel carries, and it
+   persists across the demo, so it reads as a label and not as a section tag. */
+.activity-title {
+  align-items: baseline;
+  column-gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.attempt-id {
+  color: #8ba3b4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-label);
+  font-weight: 800;
+}
+
 /* MODEL / FALLBACK / RUNNING is the verdict on the run, so it takes verdict
    size and its own border-style. */
 .status-badge {
