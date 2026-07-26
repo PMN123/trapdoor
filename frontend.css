@@ -1,0 +1,374 @@
+html {
+  background: #05080d;
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  background: #05080d;
+  margin: 0;
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+button,
+code,
+kbd {
+  font: inherit;
+}
+
+@scope (.trapdoor-demo) {
+:scope {
+  /* Essential evidence never renders below --fs-evidence. Anything smaller is
+     chrome - eyebrows, legends, unit suffixes - and carries no fact a judge
+     has to read from across a room. */
+  --fs-evidence: 18px;
+  --fs-evidence-lg: 22px;
+  --fs-label: 12px;
+  --ink: #f2f7fb;
+  --ink-dim: #b9c8d4;
+  --pass: #6ee7a8;
+  --fail: #ff9a8b;
+  --review: #ffd479;
+  --pending: #ffc46b;
+}
+
+/* Locks the demo to one screen at 1440x900: the grid takes the remaining
+   height and each panel scrolls internally rather than pushing the page. */
+.demo-shell {
+  background:
+    radial-gradient(circle at 14% 0%, #14283a 0, transparent 29%),
+    #05080d;
+  box-sizing: border-box;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100vh;
+  overflow: hidden;
+  padding: 12px 16px 14px;
+  width: 100%;
+}
+
+.demo-shell.boot {
+  align-items: center;
+  justify-content: center;
+}
+
+.boot-title {
+  color: #79d0ff;
+  font-size: 40px;
+  letter-spacing: 0.2em;
+  margin: 0 0 16px;
+}
+
+.boot-wait {
+  color: var(--ink-dim);
+  font-size: var(--fs-evidence);
+}
+
+.boot-error {
+  background: #2a1113;
+  border: 2px solid #b4525a;
+  border-radius: 10px;
+  font-size: var(--fs-evidence);
+  max-width: 760px;
+  padding: 18px 22px;
+}
+
+.boot-error code {
+  color: var(--fail);
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.demo-header {
+  align-items: center;
+  display: grid;
+  flex: 0 0 auto;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.identity-block {
+  min-width: 0;
+}
+
+.brand-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.brand-mark {
+  color: #7fd4ff;
+  font-size: 16px;
+  font-weight: 1000;
+  letter-spacing: 0.15em;
+}
+
+.blind-chip,
+.stage-chip {
+  border-radius: 999px;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  padding: 3px 10px;
+}
+
+.blind-chip {
+  background: #12303f;
+  border: 1px solid #4b86a4;
+  color: #d3f0ff;
+}
+
+/* The stage name is evidence - it is how a viewer knows which run they are
+   looking at - so it does not shrink with the other chips. */
+.stage-chip {
+  background: #2f2246;
+  border: 1px solid #8b6cbb;
+  color: #ecdcff;
+  font-size: var(--fs-evidence);
+  padding: 3px 12px;
+}
+
+.demo-header h1 {
+  font-size: clamp(20px, 1.7vw, 27px);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0;
+  max-width: 900px;
+}
+
+.controls {
+  align-items: stretch;
+  display: flex;
+  gap: 10px;
+}
+
+.controls button {
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: var(--fs-evidence);
+  font-weight: 900;
+  min-height: 50px;
+  padding: 0 18px;
+}
+
+.reset-button {
+  background: #1a232c;
+  border: 1px solid #5b6c7a;
+  color: #e6eef4;
+}
+
+.reset-button .keycap {
+  background: #33434f;
+  border: 1px solid #748695;
+  border-radius: 4px;
+  margin-left: 6px;
+  padding: 2px 7px;
+}
+
+.advance-button {
+  align-items: center;
+  background: #eaf6fd;
+  border: 1px solid #ffffff;
+  color: #05080d;
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  min-width: 230px;
+}
+
+.advance-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.source-banner {
+  align-items: center;
+  background: #0b2634;
+  border: 1px solid #3c8098;
+  border-radius: 10px;
+  display: grid;
+  flex: 0 0 auto;
+  gap: 4px 18px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 8px 14px;
+}
+
+.banner-line {
+  color: #e2f6ff;
+  font-size: var(--fs-evidence);
+}
+
+.banner-strip {
+  color: #9fe0ff;
+  font-size: var(--fs-evidence);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+/* 64 hex characters at 18px needs the full row, so it spans both columns. */
+.banner-hash {
+  color: #b9dded;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-evidence);
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.banner-note {
+  color: #cfe6f2;
+  font-size: 14px;
+  grid-column: 1 / -1;
+  line-height: 1.35;
+  margin: 2px 0 0;
+}
+
+.engine-strip {
+  color: #a9bccb;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 800;
+  gap: 6px 20px;
+}
+
+.stage-track {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 4px;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+.stage-step {
+  align-items: center;
+  border: 1px solid #36434f;
+  border-radius: 6px;
+  color: #8b9aa6;
+  display: flex;
+  font-size: var(--fs-label);
+  font-weight: 850;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-step .step-number {
+  border-radius: 50%;
+  display: grid;
+  flex: 0 0 18px;
+  height: 18px;
+  place-items: center;
+}
+
+.current {
+  background: #21334a;
+  border-color: #7fc6f0;
+  color: #eaf8ff;
+}
+
+.current .step-number {
+  background: #82d5ff;
+  color: #05080d;
+}
+
+.complete {
+  background: #10271e;
+  border-color: #3b7f64;
+  color: #9ad9bd;
+}
+
+.complete .step-number {
+  background: #45a87a;
+  color: #f3fff9;
+}
+
+.upcoming .step-number {
+  background: #2a343d;
+}
+
+.panel-grid {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.panel {
+  background: #0a1119;
+  border: 1px solid #2c3a47;
+  border-radius: 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px;
+}
+
+.panel-heading {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.panel-heading h2 {
+  font-size: 21px;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.eyebrow {
+  color: #7f93a3;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  margin: 0 0 2px;
+}
+
+@media (max-width: 1200px), (max-height: 780px) {
+  .demo-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .demo-header {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+  }
+
+  .controls button {
+    flex: 1;
+  }
+
+  .stage-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .panel-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+  }
+
+  .panel {
+    overflow: visible;
+  }
+}
+}
