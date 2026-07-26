@@ -1,7 +1,10 @@
+/* The system sans stack, chosen rather than inherited: no webfont is loaded, so
+   naming one here only described a font that never arrived. Mono is scoped to
+   clause ids, hashes and citations. */
 html {
   background: #05080d;
   color-scheme: dark;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 body {
@@ -347,12 +350,16 @@ kbd {
   background: #2a343d;
 }
 
+/* Four equal quadrants made the graph one card among four. The policy graph is
+   the panel the argument is made from, so its cell is the largest of the four -
+   the workbench is preserved, but the hierarchy is deliberate rather than
+   symmetrical. Top-left is the graph. */
 .panel-grid {
   display: grid;
   flex: 1 1 auto;
   gap: 10px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  grid-template-rows: minmax(0, 1.06fr) minmax(0, 0.94fr);
   min-height: 0;
 }
 
@@ -388,14 +395,6 @@ kbd {
   margin: 0;
 }
 
-.eyebrow {
-  color: #7f93a3;
-  font-size: var(--fs-label);
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  margin: 0 0 2px;
-}
-
 /* 1280x720 used to trip the old `max-height: 780px` arm, which dropped the
    grid to one column and turned the demo into a 4000px scroll - the exact
    failure the panels exist to prevent. A short viewport now keeps all four
@@ -424,7 +423,12 @@ kbd {
     padding: 6px 12px;
   }
 
+  /* The provenance note is the longest string in the chrome and at body size it
+     cost 120px of a 720px screen - a sixth of the demo, spent above the
+     evidence. The contract requires it visible, not large, so at short
+     viewports it drops to metadata size and keeps every word. */
   .banner-note {
+    font-size: var(--fs-label);
     line-height: 1.25;
   }
 
