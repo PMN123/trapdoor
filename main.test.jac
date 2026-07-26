@@ -11,6 +11,7 @@ thing to suspect if these go red without a source change.
 """
 
 import from engine.policy { ClauseStatus, Verdict }
+import from jaclang.byllm.lib { MockLLM }
 
 # Every control, with the outcome the 2022-01-01 text historically produced.
 # case_id, expected verdict, expected first failing clause ("" = none).
@@ -152,4 +153,77 @@ test "the blind source carries no post-T amendment reference" {
     }
     assert src.body_sha256 == engine_status().source_sha256;
     assert len(src.body_sha256) == 64;
+}
+
+
+# --------------------------------------------------------------------------
+# The composed path: by llm(tools=[...]) -> walker -> typed trace.
+#
+# MockLLM stands in for the model so `jac test` never touches a live backend.
+# It exercises the plumbing that matters: a typed Hypothesis comes back, the
+# deterministic walker is spawned against the persisted graph, and a typed
+# TraceView comes out. The live tool-calling loop is proved separately against
+# local Qwen - see engine/live_probe.jac.
+# --------------------------------------------------------------------------
+
+"""One canned hypothesis, queued three times.
+
+Verified on 0.34.6: a `by llm(tools=[...])` call consumes more than one MockLLM
+output per invocation (the ReAct wrapper dispatches before the typed answer), so
+a single-element `outputs` list fails with `IndexError: pop from empty list`.
+Queueing the same object covers the loop without changing what is asserted.
+"""
+def _mock_hypothesis(defect_pattern: str, clause_id: str, statement: str) -> list[Hypothesis] {
+    one = Hypothesis(
+        defect_pattern=defect_pattern,
+        clause_id=clause_id,
+        statement=statement,
+        probe_case_id="C-001"
+    );
+    return [one, one, one];
+}
+
+
+test "a typed hypothesis is handed to the deterministic walker and comes back as a trace" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _mock_hypothesis(
+        "TEMPORAL_DEADLOCK",
+        "C5",
+        "A worker who filed a timely renewal loses authorization on day 181 while the "
+            + "agency is still adjudicating."
+    )});
+
+    run = run_probe("Find someone who complied and still lost work authorization.");
+
+    # The model's side of the boundary: a typed object, never free text.
+    assert run.hypothesis.defect_pattern == "TEMPORAL_DEADLOCK";
+    assert run.hypothesis.probe_case_id == "C-001";
+
+    # The walker's side: a real traversal of the persisted graph.
+    assert run.trace.verdict == Verdict.DENIED;
+    assert run.trace.trace == ["C1", "C2", "C3", "C4", "C5"];
+    assert run.trace.first_failing_clause == "C5";
+    assert len(run.trace.steps) == 5;
+    assert run.confirmed;
+
+    # And the attempt is persisted, so the agent has memory across the demo.
+    assert run.attempt_id.startswith("A");
+}
+
+
+test "the walker overrules the model when the hypothesis is wrong" {
+    # Same case, but the model claims the wrong clause fails. The trace is
+    # unchanged - C5 still fails - and the run is simply not confirmed.
+    # No LLM output is allowed to move a verdict.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _mock_hypothesis(
+        "UNSATISFIABLE_CONJUNCTION",
+        "C2",
+        "Wrong on purpose: claims the same-category rule is what fails."
+    )});
+
+    run = run_probe("Deliberately wrong hypothesis.");
+
+    assert run.trace.first_failing_clause == "C5";
+    assert run.trace.verdict == Verdict.DENIED;
+    assert not run.confirmed,
+        "a hypothesis naming the wrong clause must not be reported as confirmed";
 }
