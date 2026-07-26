@@ -130,33 +130,84 @@ glob AK_SUMMARY: str =
 
 glob AK_CLAIM_LABEL: str = "one historical retrodiction";
 glob AK_BLINDING_MODE: str = "SOURCE_BLIND";
-glob AK_CAVEAT: str =
+
+# --------------------------------------------------------------------------
+# The caveat, in fixed paragraphs plus two derived ones.
+#
+# The fixed paragraphs are true of the experiment's *design* and hold whatever
+# the grade turns out to be. The two derived paragraphs are assembled in
+# `reveal` from the four computed booleans, because a caveat that hardcodes
+# which dimensions agreed is a caption, not a finding - and it goes stale the
+# moment the model drafts a different number. An earlier version of this file
+# stated flatly that "the parameter and the eligibility mechanism agree" while
+# the live 240-day draft made that false on the very same screen.
+# --------------------------------------------------------------------------
+
+glob AK_CAVEAT_OPENING: str =
     "This is one case. There is no denominator behind it, so it is not an "
     + "accuracy figure, not a hit rate, and not evidence that the method "
-    + "generalises.\n\n"
-    + "Read the blinding precisely: this is a SOURCE-BLIND experiment, not a "
+    + "generalises.";
+
+glob AK_CAVEAT_BLINDING_HEAD: str =
+    "Read the blinding precisely: this is a SOURCE-BLIND experiment, not a "
     + "training-cutoff-blind one. What is controlled is the corpus and the tool "
     + "grant - the pinned text is 8 CFR 274a.13 as it stood on 2022-01-01, and no "
     + "tool the proposing agent holds can reach the Federal Register, the eCFR, or "
     + "any material later than that date. What is NOT controlled is the language "
-    + "model's training data, which very likely already contains the 2022 rule. So "
-    + "a proposed parameter that matches may be reasoning from the counterexample "
-    + "or may be recall, and this experiment cannot tell those two apart. No claim "
-    + "made here depends on it being the former. Check proposal_origin: it says "
-    + "whether the staged proposal came from the model or from the hand-written "
-    + "cached fallback, and the freeze digest covers that field.\n\n"
-    + "The deterministic half is what carries weight, and no model touched it: the "
+    + "model's training data, which very likely already contains the 2022 rule.";
+
+glob AK_CAVEAT_BLINDING_TAIL: str =
+    "No claim made here depends on the answer to that. Check proposal_origin: it "
+    + "says whether the staged proposal came from the model or from the "
+    + "hand-written cached fallback, and the freeze digest covers that field.";
+
+glob AK_CAVEAT_DETERMINISTIC: str =
+    "The deterministic half is what carries weight, and no model touched it: the "
     + "counterexample, its 1-minimal reduction, the regression that rejects the "
     + "overbroad repair by naming the control it lets through, and the freeze taken "
-    + "before this text was reachable.\n\n"
-    + "And the match is partial. Read the four graded dimensions, not the headline "
-    + "number: the parameter and the eligibility mechanism agree, the codification "
-    + "and the temporal scope do not.";
+    + "before this text was reachable.";
 
 
 """One graded line, ready to render."""
 def _line(label: str, detail: str) -> str {
     return f"{label}: {detail}";
+}
+
+
+"""A list of dimension names as one English clause: 'a', 'a and b', 'a, b and c'."""
+def _names(labels: list[str]) -> str {
+    if len(labels) == 0 {
+        return "";
+    }
+    if len(labels) == 1 {
+        return labels[0];
+    }
+    if len(labels) == 2 {
+        return f"{labels[0]} and {labels[1]}";
+    }
+    head = ", ".join(labels[:len(labels) - 1]);
+    return f"{head} and {labels[len(labels) - 1]}";
+}
+
+
+"""'agrees' for one dimension, 'agree' for several. Grammar is not decoration here."""
+def _agrees(labels: list[str]) -> str {
+    return "agrees" if len(labels) == 1 else "agree";
+}
+
+
+"""'does' for one dimension, 'do' for several."""
+def _does(labels: list[str]) -> str {
+    return "does" if len(labels) == 1 else "do";
+}
+
+
+"""Open a sentence with a clause that begins on a lowercase dimension name."""
+def _open(text: str) -> str {
+    if text == "" {
+        return "";
+    }
+    return text[0].upper() + text[1:];
 }
 
 
@@ -240,14 +291,22 @@ def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerK
 
     matched: list[str] = [];
     missed: list[str] = [];
+    # The same four dimensions as short names, kept in step with the rendered
+    # lines above. Every sentence of prose below is assembled from these two
+    # lists, so the headline, the comparison and the caveat cannot disagree
+    # with the booleans they are describing.
+    matched_names: list[str] = [];
+    missed_names: list[str] = [];
 
     if parameter_match {
+        matched_names.append("the parameter");
         matched.append(_line(
             "parameter",
             f"proposed {proposed_param_days} days; the published rule reached the same "
                 + f"total of up to {AK_PARAM_DAYS} days."
         ));
     } else {
+        missed_names.append("the parameter");
         missed.append(_line(
             "parameter",
             f"proposed {proposed_param_days} days; the published rule reached up to "
@@ -256,12 +315,14 @@ def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerK
     }
 
     if eligibility_mechanism_match {
+        matched_names.append("the eligibility mechanism");
         matched.append(_line(
             "eligibility mechanism",
             "every (d)(1) condition was left in force by the proposal, and the published "
                 + "rule retained (d)(1) in full."
         ));
     } else {
+        missed_names.append("the eligibility mechanism");
         missed.append(_line(
             "eligibility mechanism",
             "the proposal waives conditions the published rule retained - (d)(1) stayed "
@@ -270,8 +331,10 @@ def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerK
     }
 
     if codification_match {
+        matched_names.append("the drafting instrument");
         matched.append(_line("codification", f"both changes land in {AK_AMENDED_PARAGRAPH}."));
     } else {
+        missed_names.append("the drafting instrument");
         subject_note = "Both changes address the same rule - the automatic-extension window "
             + "- so the miss is the drafting instrument, not the subject matter."
             if same_subject
@@ -285,12 +348,14 @@ def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerK
     }
 
     if temporal_scope_match {
+        matched_names.append("the temporal scope");
         matched.append(_line(
             "temporal scope",
             "temporary provision, filing window and treatment of already-lapsed "
                 + "authorizations all line up."
         ));
     } else {
+        missed_names.append("the temporal scope");
         proposal_shape = "temporary" if proposal.is_temporary else "permanent and open-ended";
         window_note = proposed_filing_window if proposed_filing_window != "" else "no filing window";
         lapsed_note = "revives already-lapsed authorizations"
@@ -312,15 +377,63 @@ def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerK
         headline = "MISS";
     }
 
+    # The verdict sentence, and the caveat's closing paragraph, are both built
+    # from the two name lists. Nothing below asserts that any particular
+    # dimension agreed - that is exactly the bug this replaces.
+    verdict_note: str = "";
+    grading_note: str = "";
+    attribution_note: str = "";
+    if len(missed) == 0 {
+        verdict_note = f"{_open(_names(matched_names))} all agree, and it is still one case "
+            + "with no denominator behind it.";
+        grading_note = f"Every graded dimension agrees: {_names(matched_names)}. Read them "
+            + "one at a time rather than as a headline number - four dimensions lining up "
+            + "on a single case is still a single case.";
+    } elif len(matched) == 0 {
+        verdict_note = f"{_open(_names(missed_names))} {_does(missed_names)} not agree, so "
+            + "this is a miss rather than a near-hit.";
+        grading_note = "And nothing agrees. Read the four graded dimensions, not the headline "
+            + f"number: {_names(missed_names)} {_does(missed_names)} not line up.";
+    } else {
+        verdict_note = f"{_open(_names(matched_names))} {_agrees(matched_names)}. "
+            + f"{_open(_names(missed_names))} {_does(missed_names)} not, and calling this a "
+            + "hit would overstate what happened.";
+        grading_note = "And the match is partial. Read the four graded dimensions, not the "
+            + f"headline number: {_names(matched_names)} {_agrees(matched_names)}, "
+            + f"{_names(missed_names)} {_does(missed_names)} not.";
+    }
+
+    # The attribution sentence is conditional on the parameter grade for the
+    # same reason: on a run where the number did not match there is no
+    # coincidence to attribute, and saying otherwise would be a fixed claim.
+    if parameter_match {
+        attribution_note = "The proposed parameter does match the published one, and that "
+            + "match may be reasoning from the counterexample or may be recall - this "
+            + "experiment cannot tell those two apart.";
+    } else {
+        attribution_note = "On this run the proposed parameter does not match the published "
+            + "one, so there is no coincidence to attribute; had it matched, this experiment "
+            + "still could not have told reasoning from recall.";
+    }
+
+    proposal_shape_note = "temporary" if proposal.is_temporary else "permanent";
+    conditions_note = "every (d)(1) condition left in force"
+        if eligibility_mechanism_match
+        else "earlier (d)(1) conditions waived";
+
     comparison = f"{headline} on {len(matched)} of 4 graded dimensions. "
         + f"Trapdoor proposed up to {proposed_param_days} days on {proposed_clause_id} "
-        + f"({proposed_clause_citation}), as a permanent change with every (d)(1) condition "
-        + f"left in force. DHS reached up to {AK_PARAM_DAYS} days by a different instrument: "
-        + f"a temporary {AK_AMENDED_PARAGRAPH} that overrode the existing paragraphs for a "
-        + "bounded set of applicants and revived authorization for people whose extension "
-        + "had already lapsed. The number and the eligibility mechanism agree. The drafting "
-        + "instrument and the temporal scope do not, and calling this a hit would overstate "
-        + "what happened.";
+        + f"({proposed_clause_citation}), as a {proposal_shape_note} change with "
+        + f"{conditions_note}. DHS reached up to {AK_PARAM_DAYS} days by a different "
+        + f"instrument: a temporary {AK_AMENDED_PARAGRAPH} that overrode the existing "
+        + "paragraphs for a bounded set of applicants and revived authorization for people "
+        + f"whose extension had already lapsed. {verdict_note}";
+
+    caveat = AK_CAVEAT_OPENING + "\n\n"
+        + AK_CAVEAT_BLINDING_HEAD + " " + attribution_note + " " + AK_CAVEAT_BLINDING_TAIL
+        + "\n\n"
+        + AK_CAVEAT_DETERMINISTIC + "\n\n"
+        + grading_note;
 
     return AnswerKeyView(
         unlocked=True,
@@ -336,7 +449,7 @@ def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerK
         scope_match=scope_match,
         comparison=comparison,
         claim_label=AK_CLAIM_LABEL,
-        caveat=AK_CAVEAT,
+        caveat=caveat,
         proposal_sha256=proposal.sha256,
         eligibility_mechanism_match=eligibility_mechanism_match,
         codification_match=codification_match,

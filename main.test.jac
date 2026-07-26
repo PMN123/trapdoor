@@ -345,6 +345,144 @@ def _good_draft -> list[PatchDraft] {
     );
 }
 
+"""The 240-day draft the local model actually produces. Narrow, on C5, in range."""
+def _live_240_draft -> list[PatchDraft] {
+    return _mock_draft(
+        240, "C5",
+        "Employment authorization automatically extended under paragraph (d)(1) "
+            + "terminates on the earlier of up to 240 days after the expiration date of "
+            + "the Employment Authorization Document, or the date USCIS denies the "
+            + "request for renewal.",
+        "NARROW_PARAM"
+    );
+}
+
+
+"""Join dimension names the way English does. Re-derived here on purpose.
+
+This is an independent implementation of the joining `engine/answer_key.jac`
+does. A test that imported the module's own helper would agree with it by
+construction and would have caught nothing.
+"""
+def _join_names(labels: list[str]) -> str {
+    if len(labels) == 0 {
+        return "";
+    }
+    if len(labels) == 1 {
+        return labels[0];
+    }
+    if len(labels) == 2 {
+        return f"{labels[0]} and {labels[1]}";
+    }
+    return ", ".join(labels[:len(labels) - 1]) + f" and {labels[len(labels) - 1]}";
+}
+
+
+"""Every rendered sentence must agree with the four computed booleans.
+
+The bug this exists to stop: the comparison and the caveat used to state flatly
+that "the parameter and the eligibility mechanism agree" regardless of what was
+computed. With the local model drafting 240 days that sentence was false on the
+same screen as the boolean contradicting it.
+
+Nothing here hardcodes which dimensions matched - the expectation is derived
+from the booleans on the view, so this holds for 240, for 540, and for any
+parameter a future draft proposes.
+"""
+def _assert_grading_is_self_consistent(key: AnswerKeyView) {
+    assert key.unlocked, "consistency can only be graded on an unlocked key";
+
+    prose_names: list[str] = [
+        "the parameter", "the eligibility mechanism",
+        "the drafting instrument", "the temporal scope"
+    ];
+    line_labels: list[str] = [
+        "parameter", "eligibility mechanism", "codification", "temporal scope"
+    ];
+    flags: list[bool] = [
+        key.parameter_match, key.eligibility_mechanism_match,
+        key.codification_match, key.temporal_scope_match
+    ];
+
+    agreed: list[str] = [];
+    differed: list[str] = [];
+    agreed_labels: list[str] = [];
+    differed_labels: list[str] = [];
+    for i in range(4) {
+        if flags[i] {
+            agreed.append(prose_names[i]);
+            agreed_labels.append(line_labels[i]);
+        } else {
+            differed.append(prose_names[i]);
+            differed_labels.append(line_labels[i]);
+        }
+    }
+
+    # 1. The two rendered columns are exactly the two boolean partitions.
+    assert len(key.matched) == len(agreed),
+        f"{len(agreed)} booleans are True but {len(key.matched)} matched lines rendered";
+    assert len(key.missed) == len(differed),
+        f"{len(differed)} booleans are False but {len(key.missed)} missed lines rendered";
+    assert [line.split(":")[0] for line in key.matched] == agreed_labels,
+        f"matched lines name the wrong dimensions: {key.matched}";
+    assert [line.split(":")[0] for line in key.missed] == differed_labels,
+        f"missed lines name the wrong dimensions: {key.missed}";
+
+    # 2. scope_match is the conjunction of the last three, never the headline.
+    assert key.scope_match == (key.eligibility_mechanism_match
+        and key.codification_match and key.temporal_scope_match);
+
+    # 3. The headline counts what actually matched.
+    headline = "PARTIAL MATCH";
+    if len(differed) == 0 {
+        headline = "MATCH";
+    } elif len(agreed) == 0 {
+        headline = "MISS";
+    }
+    assert key.comparison.startswith(f"{headline} on {len(agreed)} of 4 graded dimensions."),
+        f"headline disagrees with the booleans: {key.comparison[:80]!r}";
+
+    # 4. Every dimension is accounted for in both surfaces, on the right side.
+    lowered_comparison = key.comparison.lower();
+    lowered_caveat = key.caveat.lower();
+    for name in prose_names {
+        assert name in lowered_comparison, f"{name!r} is missing from the comparison";
+        assert name in lowered_caveat, f"{name!r} is missing from the caveat";
+    }
+    # 5. The load-bearing negative: a dimension that did NOT match may never be
+    #    described as agreeing, on either surface.
+    for name in differed {
+        for claim in [f"{name} agrees", f"{name} agree ", f"{name} matched"] {
+            assert claim not in lowered_comparison,
+                f"the comparison claims {name!r} agreed while its boolean is False";
+            assert claim not in lowered_caveat,
+                f"the caveat claims {name!r} agreed while its boolean is False";
+        }
+    }
+    # 6. And when something did match and something did not, both derived
+    #    clauses appear verbatim - so the prose is assembled, not pasted.
+    if len(agreed) > 0 and len(differed) > 0 {
+        agreed_verb = "agrees" if len(agreed) == 1 else "agree";
+        differed_verb = "does" if len(differed) == 1 else "do";
+        agreed_clause = f"{_join_names(agreed)} {agreed_verb}";
+        differed_clause = f"{_join_names(differed)} {differed_verb} not";
+        assert agreed_clause in lowered_comparison,
+            f"expected {agreed_clause!r} in the comparison: {key.comparison}";
+        assert differed_clause in lowered_comparison,
+            f"expected {differed_clause!r} in the comparison: {key.comparison}";
+        assert agreed_clause in lowered_caveat,
+            f"expected {agreed_clause!r} in the caveat";
+        assert differed_clause in lowered_caveat,
+            f"expected {differed_clause!r} in the caveat";
+    }
+
+    # 7. The exact sentence this correction removed must never come back.
+    banned = "the number and the eligibility mechanism agree";
+    assert banned not in lowered_comparison, "the fixed agreement claim is back in the comparison";
+    assert banned not in lowered_caveat, "the fixed agreement claim is back in the caveat";
+}
+
+
 glob EXPECTED_MINIMAL_FACTS: list[str] = [
     "category=c09",
     "renewal_category=c09",
@@ -720,6 +858,97 @@ test "the answer key grades the temporary (d)(5) mismatch instead of claiming a 
     assert "source-blind" in key.caveat.lower();
     assert "training" in key.caveat.lower(),
         "the caveat must say the model's training data is not controlled";
+
+    # And every sentence of prose is assembled from those booleans, not pasted.
+    _assert_grading_is_self_consistent(key);
+    assert "2 of 4" in key.comparison;
+    assert "the parameter and the eligibility mechanism agree" in key.comparison.lower();
+}
+
+
+test "a 240-day proposal is graded one of four, and the prose says so" {
+    # The live local model drafts 240, not 540. Under the old fixed prose the
+    # comparison and the caveat both announced that the parameter agreed while
+    # parameter_match was False three lines above them. This is that regression.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _live_240_draft()});
+    _ = minimise_finding("C-001");
+    run = stage_repair();
+    assert run.staged;
+    assert run.origin == "MODEL_DRAFT", f"the 240 draft was refused: {run.draft_note}";
+    assert run.narrow_patch_id == "NARROW_ELIGIBLE_240";
+    assert run.broad_patch_id == "BROAD_UNCONDITIONAL_240";
+
+    # 240 still clears C-001's 195-day gap, so the cycle is a real one.
+    narrow = run_regression("NARROW_ELIGIBLE_240");
+    assert narrow.accepted;
+    assert narrow.target_flipped;
+    assert narrow.authoritative_param_days == 180;
+    assert freeze_proposal("NARROW_ELIGIBLE_240").frozen;
+
+    key = reveal_answer_key("NARROW_ELIGIBLE_240");
+    assert key.unlocked;
+    assert key.proposed_param_days == 240;
+    assert key.amended_param_days == 540;
+
+    # One of four: the eligibility mechanism, and nothing else.
+    assert not key.parameter_match, "240 is not 540 and must not grade as a match";
+    assert key.eligibility_mechanism_match;
+    assert not key.codification_match;
+    assert not key.temporal_scope_match;
+    assert not key.scope_match;
+    assert len(key.matched) == 1, f"matched drifted: {key.matched}";
+    assert len(key.missed) == 3, f"missed drifted: {key.missed}";
+    assert key.matched[0].startswith("eligibility mechanism:");
+
+    assert key.comparison.startswith("PARTIAL MATCH on 1 of 4 graded dimensions.");
+    assert "240" in key.comparison and "540" in key.comparison;
+    assert "the eligibility mechanism agrees." in key.comparison.lower();
+
+    # The caveat must not claim the number agreed, on any run.
+    assert "does not match the published one" in key.caveat.lower();
+    assert "the match is partial" in key.caveat.lower();
+
+    _assert_grading_is_self_consistent(key);
+}
+
+
+test "the cached 540 fallback is graded two of four, with the same derived prose" {
+    # The model asks for something the validator refuses, so the hand-written
+    # 540 candidate ships instead. The grade must follow the candidate that was
+    # actually staged - and it is a different grade from the 240 run above,
+    # from the same code path and the same sentences.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _mock_draft(
+        900, "C1", "Waive everything for up to 900 days.", "BROAD_UNCONDITIONAL"
+    )});
+    _ = minimise_finding("C-001");
+    run = stage_repair();
+    assert run.staged;
+    assert run.origin == "FALLBACK_CACHED", "the refused draft was staged as the model's";
+    assert run.narrow_patch_id == "NARROW_ELIGIBLE_540";
+
+    assert run_regression("NARROW_ELIGIBLE_540").accepted;
+    assert freeze_proposal("NARROW_ELIGIBLE_540").frozen;
+
+    key = reveal_answer_key("NARROW_ELIGIBLE_540");
+    assert key.unlocked;
+    assert key.proposal_origin == "FALLBACK_CACHED",
+        "a cached fallback must never be presented as a model-drafted retrodiction";
+    assert key.proposed_param_days == 540;
+
+    # Two of four: the parameter and the eligibility mechanism.
+    assert key.parameter_match;
+    assert key.eligibility_mechanism_match;
+    assert not key.codification_match;
+    assert not key.temporal_scope_match;
+    assert not key.scope_match;
+    assert len(key.matched) == 2, f"matched drifted: {key.matched}";
+    assert len(key.missed) == 2, f"missed drifted: {key.missed}";
+
+    assert key.comparison.startswith("PARTIAL MATCH on 2 of 4 graded dimensions.");
+    assert "the parameter and the eligibility mechanism agree." in key.comparison.lower();
+    assert "does match the published one" in key.caveat.lower();
+
+    _assert_grading_is_self_consistent(key);
 }
 
 
