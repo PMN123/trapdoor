@@ -1,9 +1,5 @@
 import "./ResultsMatrix.css";
-import from ..ui_fixtures {
-    CaseResultFixture,
-    DemoStage,
-    FixtureAdapter,
-}
+import from ..engine_client { DemoStage, Live, MatrixRow, StageCount }
 
 
 def verdict_class(verdict: str) -> str {
@@ -13,65 +9,79 @@ def verdict_class(verdict: str) -> str {
 }
 
 
+"""The control pack: what each case was seeded to expect, beside what the walker returned.
+
+The header count comes from `StageCount` and changes with the stage. It is
+never a literal - during the opening there is no count at all, and during a
+regression stage it reports that run, not the baseline.
+"""
 def:pub ResultsMatrix(
-    adapter: FixtureAdapter,
+    rows: list[MatrixRow],
     stage: DemoStage,
+    counts: StageCount,
 ) -> JsxElement {
-    results: list[CaseResultFixture] = adapter.results();
-    patched_visible: bool = (
-        stage == DemoStage.NARROW_ACCEPTED
-        or stage == DemoStage.FROZEN
-        or stage == DemoStage.ANSWER_REVEALED
-    );
+    show_results: bool = stage != DemoStage.OPENING;
 
     return <section className="panel matrix-panel" aria-labelledby="results-matrix-title">
         <header className="panel-heading">
             <div>
-                <p className="eyebrow">SEVEN FIXED CONTROLS</p>
+                <p className="eyebrow">{str(len(rows)) + " FIXED CONTROLS"}</p>
                 <h2 id="results-matrix-title">Results matrix</h2>
             </div>
-            <span className="matrix-count">7 / 7</span>
+            <span className={"matrix-count" if counts.known else "matrix-count unknown"}>
+                {str(counts.passing) + " / " + str(counts.total) if counts.known else "—"}
+            </span>
         </header>
+        <p className="matrix-caption">{counts.caption}</p>
         <div className="table-wrap">
             <table>
                 <thead>
                     <tr>
-                        <th>Case · readable label</th>
-                        <th>Baseline</th>
-                        <th>Narrow 540-day repair</th>
+                        <th>Case · control kind</th>
+                        <th>Seeded expectation</th>
+                        <th>Walker returned</th>
+                        <th>First fail</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {for result in results {
-                        <tr key={result.case_id}>
+                    {for row in rows {
+                        <tr key={row.case_id} className={"agrees" if row.agrees else "disagrees"}>
                             <td>
-                                <strong>{result.case_id}</strong>
-                                <span>{result.label}</span>
+                                <strong>{row.case_id}</strong>
+                                <span>{row.label}</span>
+                                <em>{row.control_kind}</em>
                             </td>
                             <td>
-                                <span className={verdict_class(result.baseline_verdict)}>
-                                    {result.baseline_verdict}
+                                <span className={verdict_class(row.expected_verdict)}>
+                                    {row.expected_verdict}
                                 </span>
-                                <small>{result.baseline_clause}</small>
                             </td>
                             <td>
-                                {if patched_visible {
+                                {if show_results {
                                     <span
-                                        key={result.case_id + "-verdict"}
-                                        className={verdict_class(result.patched_verdict)}
+                                        key={row.case_id + "-actual"}
+                                        className={verdict_class(row.actual_verdict)}
                                     >
-                                        {result.patched_verdict}
+                                        {row.actual_verdict}
                                     </span>
-                                    <small key={result.case_id + "-clause"}>
-                                        {result.patched_clause}
-                                    </small>
                                 } else {
-                                    <span
-                                        key={result.case_id + "-locked"}
-                                        className="locked-result"
-                                    >
-                                        LOCKED
+                                    <span key={row.case_id + "-locked"} className="locked-result">
+                                        NOT RUN
                                     </span>
+                                }}
+                            </td>
+                            <td>
+                                <small>
+                                    {
+                                        (row.first_failing_clause if row.first_failing_clause else "—")
+                                        if show_results
+                                        else "—"
+                                    }
+                                </small>
+                                {if show_results {
+                                    <small key={row.case_id + "-trace"} className="trace-cell">
+                                        {"·".join(row.trace)}
+                                    </small>
                                 }}
                             </td>
                         </tr>

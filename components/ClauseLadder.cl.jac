@@ -1,17 +1,21 @@
 import "./ClauseLadder.css";
-import from ..ui_fixtures {
-    ClauseFixture,
-    DemoStage,
-    FixtureAdapter,
-}
+import from ..engine_client { ClauseView, DemoStage }
 
 
+"""The ladder rendered straight from `get_clause_ladder()` and one live trace.
+
+Three states, never two: a rung the walker reached and passed, the rung it
+failed on, and rungs it never visited. An unvisited rung is not a pass - the
+walker stops at the first failure, so C-004 only ever produces `["C1"]`.
+"""
 def:pub ClauseLadder(
-    adapter: FixtureAdapter,
+    ladder: list[ClauseView],
     stage: DemoStage,
+    caseId: str,
+    trace: list[str],
+    firstFailing: str,
 ) -> JsxElement {
-    clauses: list[ClauseFixture] = adapter.clauses();
-    trace_visible: bool = stage != DemoStage.OPENING;
+    evaluated: bool = stage != DemoStage.OPENING and len(trace) > 0;
 
     return <section className="panel ladder-panel" aria-labelledby="clause-ladder-title">
         <header className="panel-heading">
@@ -19,20 +23,20 @@ def:pub ClauseLadder(
                 <p className="eyebrow">DETERMINISTIC WALKER</p>
                 <h2 id="clause-ladder-title">Clause ladder</h2>
             </div>
-            <span className="case-chip">C-001</span>
+            <span className="case-chip">{caseId}</span>
         </header>
         <p className="trace-caption">
-            {"C1 → C2 → C3 → C4 → C5" if trace_visible else "Awaiting baseline evaluation"}
+            {" → ".join(trace) if evaluated else "Awaiting baseline evaluation"}
         </p>
         <ol className="ladder">
-            {for clause in clauses {
+            {for clause in ladder {
                 <li
                     key={clause.clause_id}
                     className={
                         "rung rung-fail"
-                        if trace_visible and clause.clause_id == "C5"
+                        if evaluated and clause.clause_id == firstFailing
                         else "rung rung-pass"
-                        if trace_visible
+                        if evaluated and clause.clause_id in trace
                         else "rung rung-neutral"
                     }
                 >
@@ -44,19 +48,26 @@ def:pub ClauseLadder(
                     <span className="rung-status">
                         {
                             "FAIL"
-                            if trace_visible and clause.clause_id == "C5"
+                            if evaluated and clause.clause_id == firstFailing
                             else "PASS"
-                            if trace_visible
+                            if evaluated and clause.clause_id in trace
                             else "UNVISITED"
                         }
                     </span>
+                    {if clause.param_days > 0 {
+                        <span key="param" className="rung-param">
+                            param_days {str(clause.param_days)}
+                        </span>
+                    }}
                 </li>
             }}
         </ol>
         <p className="failure-callout">
             {
-                "First failure: C5 · authorization terminates on day 180"
-                if trace_visible
+                "First failure: " + firstFailing
+                if evaluated and firstFailing
+                else "No clause failed - every rung held."
+                if evaluated
                 else "Run the baseline to expose the first failing clause."
             }
         </p>

@@ -60,6 +60,7 @@ enum:pub Live: str {
 
 obj:pub MinimalFactSet {
     has state: Live = Live.PENDING;
+    has requested: bool = False;
     has case_id: str = "";
     has facts: list[str] = [];
     has evaluation_count: int = 0;
@@ -69,6 +70,7 @@ obj:pub MinimalFactSet {
 
 obj:pub RegressionResult {
     has state: Live = Live.PENDING;
+    has requested: bool = False;
     has label: str = "";
     has rule_text: str = "";
     has accepted: bool = False;
@@ -81,6 +83,7 @@ obj:pub RegressionResult {
 
 obj:pub FreezeResult {
     has state: Live = Live.PENDING;
+    has requested: bool = False;
     has canonical_payload: str = "";
     has sha256: str = "";
     has note: str = "";
@@ -89,6 +92,7 @@ obj:pub FreezeResult {
 
 obj:pub RevealResult {
     has state: Live = Live.PENDING;
+    has requested: bool = False;
     has unlocked: bool = False;
     has citation: str = "";
     has match_dimensions: list[str] = [];
@@ -189,13 +193,14 @@ obj:pub EngineClient {
 
     """Minimise the confirmed defect to its irreducible facts. PENDING: needs P1's minimiser."""
     async def minimise(case_id: str) -> MinimalFactSet {
-        return MinimalFactSet(state=Live.PENDING, case_id=case_id, note=PENDING_NOTE);
+        return MinimalFactSet(state=Live.PENDING, requested=True, case_id=case_id, note=PENDING_NOTE);
     }
 
     """Replay the control pack against the unconditional repair. PENDING: needs P1's regression."""
     async def broad_regression -> RegressionResult {
         return RegressionResult(
             state=Live.PENDING,
+            requested=True,
             label="Unconditional 540-day extension",
             note=PENDING_NOTE
         );
@@ -205,6 +210,7 @@ obj:pub EngineClient {
     async def narrow_regression -> RegressionResult {
         return RegressionResult(
             state=Live.PENDING,
+            requested=True,
             label="Eligibility-gated 540-day extension",
             rule_text=STAGED_RULE_TEXT,
             note=PENDING_NOTE
@@ -217,7 +223,7 @@ obj:pub EngineClient {
     returned this session and hashed in the browser, so nothing is pinned in the
     bundle. It stays honest about which number came from where.
     """
-    async def freeze(
+    async def freeze_proposal(
         status: EngineStatus,
         source: SourceView,
         authoritative_days: int,
@@ -233,7 +239,7 @@ obj:pub EngineClient {
             f"staged_rule={STAGED_RULE_TEXT}",
         ]);
         digest = await sha256_hex(payload);
-        return FreezeResult(state=Live.OK, canonical_payload=payload, sha256=digest);
+        return FreezeResult(state=Live.OK, requested=True, canonical_payload=payload, sha256=digest);
     }
 
     """Unlock the post-2022 answer key. PENDING: needs P1's reveal endpoint.
@@ -242,7 +248,7 @@ obj:pub EngineClient {
     stay empty until a real `reveal_answer_key()` returns `unlocked = true`.
     """
     async def reveal -> RevealResult {
-        return RevealResult(state=Live.PENDING, unlocked=False, note=PENDING_NOTE);
+        return RevealResult(state=Live.PENDING, requested=True, unlocked=False, note=PENDING_NOTE);
     }
 
     # ---------------- derived view helpers ----------------

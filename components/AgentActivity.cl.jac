@@ -1,79 +1,131 @@
 import "./AgentActivity.css";
-import from ..ui_fixtures {
-    DemoStage,
-    FixtureAdapter,
-    ProbeFixture,
-}
+import from ..engine_client { DemoStage, ProbeRun }
 
 
+"""The probe panel: whatever `run_probe()` actually did, including failing.
+
+The tool log is `ProbeRun.tool_calls` verbatim - the calls the model really
+made, in order. An empty log after a FALLBACK_DETERMINISTIC run is the honest
+result and is rendered as such: a fallback must never read as an agent success.
+"""
 def:pub AgentActivity(
-    adapter: FixtureAdapter,
+    probe: ProbeRun | None,
     stage: DemoStage,
+    busy: str,
 ) -> JsxElement {
-    probe: ProbeFixture = adapter.probe();
-    visible_count: int = adapter.visible_tool_count(stage);
-    finding_visible: bool = visible_count == len(probe.tool_calls);
-    started: bool = visible_count > 0;
+    running: bool = busy != "";
+    reveal_finding: bool = probe is not None and stage != DemoStage.AGENT_RUNNING;
 
     return <section className="panel activity-panel" aria-labelledby="agent-activity-title">
         <header className="panel-heading">
             <div>
-                <p className="eyebrow">PROBE RUN · A1</p>
+                <p className="eyebrow">
+                    {"PROBE RUN · " + probe.attempt_id if probe is not None else "PROBE RUN"}
+                </p>
                 <h2 id="agent-activity-title">Agent activity</h2>
             </div>
-            <span className={"status-badge status-fallback" if started else "status-badge status-waiting"}>
-                {probe.agent_status if started else "NOT RUN"}
-            </span>
+            {if probe is not None {
+                <span
+                    key="badge"
+                    className={
+                        "status-badge status-model"
+                        if probe.agent_status == "MODEL"
+                        else "status-badge status-fallback"
+                    }
+                >
+                    {probe.agent_status}
+                </span>
+            } else {
+                <span key="idle" className="status-badge status-waiting">
+                    {"RUNNING" if running else "NOT RUN"}
+                </span>
+            }}
         </header>
+
         <div className="status-legend" aria-label="Agent status legend">
             <span className="legend-model">MODEL</span>
-            <span>LLM completed the tool loop</span>
+            <span>the LLM completed the tool loop</span>
             <span className="legend-fallback">FALLBACK</span>
             <span>walker-only evidence</span>
         </div>
-        <p className="goal">{probe.goal}</p>
+
+        {if probe is not None {
+            <p key="goal" className="goal">{probe.goal}</p>
+        } else {
+            <p key="goal-idle" className="goal muted">
+                The probe has not run. No hypothesis, no tool calls, no verdict.
+            </p>
+        }}
+
         <ol className="tool-log">
-            {if visible_count == 0 {
-                <li key="empty" className="tool-empty">Probe has not started.</li>
-            }}
-            {for (index, tool_call) in enumerate(probe.tool_calls) {
-                if index < visible_count {
-                    <li key={tool_call}>
+            {if probe is None {
+                <li key="idle" className="tool-empty">
+                    {"Calling walker tools…" if running else "Probe has not started."}
+                </li>
+            } elif len(probe.tool_calls) == 0 {
+                <li key="none" className="tool-empty tool-warn">
+                    No tool calls recorded — the model loop never reached a tool.
+                </li>
+            } else {
+                for (index, tool_call) in enumerate(probe.tool_calls) {
+                    <li key={str(index) + tool_call}>
                         <span>{str(index + 1)}</span>
                         <code>{tool_call}</code>
                     </li>
                 }
             }}
         </ol>
+
         <div className="finding-grid">
             <div>
-                <small>HYPOTHESIS · {probe.defect_pattern}</small>
-                <p>{probe.hypothesis if finding_visible else "Pending tool evidence…"}</p>
-            </div>
-            <div>
-                <small>SELECTED CASE</small>
+                <small>
+                    {
+                        "HYPOTHESIS · " + probe.hypothesis.defect_pattern
+                        if probe is not None and reveal_finding
+                        else "HYPOTHESIS"
+                    }
+                </small>
                 <p>
                     {
-                        probe.selected_case_id + " · " + probe.selected_case_label
-                        if finding_visible
+                        probe.hypothesis.statement
+                        if probe is not None and reveal_finding
+                        else "Pending tool evidence…"
+                    }
+                </p>
+            </div>
+            <div>
+                <small>WALKER RE-RAN</small>
+                <p>
+                    {
+                        probe.trace.case_id + " · " + str(probe.trace.verdict)
+                            + " at " + probe.trace.first_failing_clause
+                        if probe is not None and reveal_finding
                         else "Pending selection…"
                     }
                 </p>
             </div>
         </div>
-        <div className={"confirmation confirmed" if finding_visible else "confirmation pending"}>
+
+        <div
+            className={
+                "confirmation confirmed"
+                if probe is not None and reveal_finding and probe.confirmed
+                else "confirmation refuted"
+                if probe is not None and reveal_finding
+                else "confirmation pending"
+            }
+        >
             {
-                "WALKER CONFIRMED · first failure C5"
-                if finding_visible and probe.confirmed
+                "WALKER CONFIRMED · " + probe.hypothesis.clause_id
+                if probe is not None and reveal_finding and probe.confirmed
+                else "WALKER DID NOT CONFIRM THE HYPOTHESIS"
+                if probe is not None and reveal_finding
                 else "AWAITING WALKER CONFIRMATION"
             }
         </div>
-        <p className="fallback-note">
-            {
-                probe.agent_note
-                if started
-                else "Probe status will declare MODEL or FALLBACK_DETERMINISTIC when execution begins."
-            }
-        </p>
+
+        {if probe is not None and probe.agent_note {
+            <p key="note" className="fallback-note">{probe.agent_note}</p>
+        }}
     </section>;
 }
