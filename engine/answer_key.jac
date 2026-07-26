@@ -12,6 +12,13 @@ the file that defines the agent's tool grant. `main.test.jac` greps every
 LLM-visible surface for these strings, so the boundary is checked rather
 than promised.
 
+Ground truth is the published rule itself, not a recollection of it. Every value
+below was read off the GPO print of 87 FR 26614:
+https://www.govinfo.gov/content/pkg/FR-2022-05-04/pdf/2022-09539.pdf
+The filing window in particular runs to **26 October 2023** - the last day of the
+18-month period beginning 4 May 2022 - and an earlier version of this file said
+2022, understating the reach of the rule by a full year.
+
 `reveal` is also the gate. Called locked, it returns a view with every
 answer-key field blank and a reason - a refusal must not leak the thing it
 is refusing to show. It takes the sealed proposal as a `ProposalFacts`
@@ -95,8 +102,9 @@ glob AK_MECHANISM: str =
 glob AK_RETAINED_D1: bool = True;
 glob AK_IS_TEMPORARY: bool = True;
 glob AK_FILING_WINDOW: str =
-    "Renewal applications still pending on 2022-05-04, and renewal applications "
-    + "properly filed on or after 2022-05-04 and on or before 2022-10-26.";
+    "Renewal applications properly filed on or before 2023-10-26 - the last day of "
+    + "the 18-month period that began on 2022-05-04 - including applications filed "
+    + "before 2022-05-04 that were still pending on that date.";
 glob AK_RESUMES_LAPSED: bool = True;
 
 glob AK_SUMMARY: str =
@@ -106,10 +114,11 @@ glob AK_SUMMARY: str =
     + "notwithstanding those paragraphs, increased the automatic extension by up "
     + "to a further 360 days - a total of up to 540 days from the expiration date "
     + "printed on the Employment Authorization Document. The increase was bounded "
-    + "by a filing window rather than granted generally: it reached renewal "
-    + "applications that were still pending on 4 May 2022, and renewal "
-    + "applications properly filed on or after 4 May 2022 and on or before 26 "
-    + "October 2022. The eligibility conditions of (d)(1) were retained in full - "
+    + "by a filing window rather than granted generally: it reached every eligible "
+    + "renewal applicant who properly filed a renewal application on or before 26 "
+    + "October 2023 - the last day of the 18-month period that began on 4 May 2022 "
+    + "- including applications filed before 4 May 2022 that were still pending on "
+    + "that date. The eligibility conditions of (d)(1) were retained in full - "
     + "the renewal still had to be properly filed before expiration, in the same "
     + "category, by a class whose eligibility continues and whose category needs "
     + "no prerequisite adjudication. DHS also reached backwards: for renewal "

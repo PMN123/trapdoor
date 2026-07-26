@@ -456,9 +456,17 @@ in the claim label.
 **The comparison is graded on four dimensions and it is a partial match, not a hit.** The earlier
 version of this contract was wrong about the amendment. 87 FR 26614 did **not** raise the 180-day
 figure in `(d)(1)` or `(d)(3)`. It added a **new temporary paragraph `(d)(5)`** that overrode them,
-**retained `(d)(1)` in full**, gated the increase behind a **filing window** (pending on 2022-05-04,
-or filed on or before 2022-10-26), and **resumed employment authorization for people whose 180-day
-extension had already lapsed**. Trapdoor proposes a permanent, in-place rewrite of `(d)(3)`.
+**retained `(d)(1)` in full**, gated the increase behind a **filing window** (properly filed on or
+before **2023-10-26** — the last day of the 18-month period beginning 2022-05-04, including
+applications filed earlier and still pending on that date), and **resumed employment authorization
+for people whose 180-day extension had already lapsed**. Trapdoor proposes a permanent, in-place
+rewrite of `(d)(3)`.
+
+Ground truth for every value above is the GPO print of 87 FR 26614:
+<https://www.govinfo.gov/content/pkg/FR-2022-05-04/pdf/2022-09539.pdf>. **The window ends 2023, not
+2022** — `AnswerKeyView.amendment_filing_window` said `2022-10-26` until the integrity correction
+recorded in the changelog below, and any P2 fixture or caption carrying that date must be
+regenerated.
 
 | dimension | field | value | why |
 |---|---|---|---|

@@ -699,7 +699,13 @@ test "the answer key grades the temporary (d)(5) mismatch instead of claiming a 
     assert key.amended_paragraph == "8 CFR 274a.13(d)(5)";
     assert key.proposed_paragraph == "8 CFR 274a.13(d)(3)";
     assert key.amendment_resumes_lapsed;
-    assert "2022-10-26" in key.amendment_filing_window;
+    # The 18-month window closed on 26 October 2023, not 2022. Read off the GPO
+    # print of 87 FR 26614; the engine encoded 2022 until this assertion moved.
+    assert "2023-10-26" in key.amendment_filing_window,
+        f"the filing window must end 2023-10-26: {key.amendment_filing_window!r}";
+    assert "2022-10-26" not in key.amendment_filing_window;
+    assert "2023" in key.summary,
+        "the summary must carry the 2023 end of the filing window";
     assert "(d)(5)" in key.summary and "(d)(5)" in key.amendment_mechanism;
     assert "resumed" in key.summary.lower();
 
@@ -832,7 +838,7 @@ test "no LLM-visible surface carries the answer key" {
     # The blind boundary as an assertion. Every string the model can reach -
     # its three tools, the pinned source, the clause ladder, the case list -
     # is scanned for anything that would tell it what actually happened.
-    leaks = ["87 fr", "26614", "540", "2022-05-04", "2022-10-26", "temporary final rule",
+    leaks = ["87 fr", "26614", "540", "2022-05-04", "2023-10-26", "temporary final rule",
              "temporary increase", "automatic extension period of employment",
              "(d)(5)", "resumed"];
 
