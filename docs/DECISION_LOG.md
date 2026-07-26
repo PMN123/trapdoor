@@ -6,6 +6,35 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D25. Ship the existing real case before adding a second domain
+
+**Trigger.** After the mounted integration landed, the user said the team was behind, wanted real
+cases working in the website, disliked the current UI, and asked for two independent prompts for P1
+and P2. The user also asked whether P2 should create a temporary mount and whether the client should
+force the slow live model path.
+
+**Decision.** Do not add Medicaid, SNAP, or another policy domain now. The engine already evaluates
+seven server-backed scenarios against the source-cited 2022 EAD regulation. The fastest credible
+feature is to expose those existing cases honestly: make each case selectable, show its facts and
+walker trace, complete the live Phase 3 RPC sequence, and render the existing Jac graph semantics
+as the primary visual.
+
+**Parallel split.** P1 adds an opt-in, explicitly disclosed deterministic demo mode that selects the
+cached draft without waiting for an LLM call; the default live-model behavior remains unchanged.
+P2 works only in client Jac and CSS, consumes both MODEL and FALLBACK_CACHED results, and completes
+the interactive case/graph UI against the existing contract. No endpoint or wire-shape change is
+needed, so the branches can proceed independently.
+
+**Verification choices.** P2 uses the real mount in `app.jac`; no temporary mount or preview entry
+is permitted. Production and `--dev` must both build after the P2-owned server-type import fix.
+The deterministic fallback path is the first browser gate. A live local-model run is optional after
+the reliable nine-stage path passes and must use the exact tag installed on that machine.
+
+**Corrected handoff.** D23's `c124f7f` was only a temporary safe base. It is superseded by mounted
+integration SHA `2f13bfe33188c5e03f7db4904738dcb6ce38b189`; the mount commit itself is `f9e6d8d`.
+
+---
+
 ### D24. JacHammer is a bounded deployment mirror
 
 **Trigger.** The user confirmed sponsor Pro access for JacHammer and asked to include it in the
