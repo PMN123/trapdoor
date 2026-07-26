@@ -1,0 +1,138 @@
+@scope (.trapdoor-demo) {
+.panel {
+  background: #111820;
+  border: 1px solid #2e3b49;
+  border-radius: 14px;
+  color: #f4f8fb;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ladder-panel {
+  padding: 18px;
+}
+
+.panel-heading {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.eyebrow {
+  color: #83b6d8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  margin: 0 0 3px;
+  text-transform: uppercase;
+}
+
+.panel-heading h2 {
+  font-size: 25px;
+  line-height: 1;
+  margin: 0;
+}
+
+.case-chip {
+  background: #1d2a36;
+  border: 1px solid #49647a;
+  border-radius: 999px;
+  color: #d9efff;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 6px 10px;
+}
+
+.trace-caption {
+  color: #c5d4df;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  margin: 0 0 11px;
+}
+
+.ladder {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rung {
+  align-items: center;
+  border: 1px solid #33414e;
+  border-left-width: 5px;
+  border-radius: 9px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  min-height: 48px;
+  padding: 7px 10px;
+}
+
+.rung-neutral {
+  background: #171f28;
+  border-left-color: #5b6874;
+  color: #aeb8c0;
+}
+
+.rung-pass {
+  background: #10271f;
+  border-color: #2c765b;
+  border-left-color: #54d69d;
+}
+
+.rung-fail {
+  background: #3a1117;
+  border-color: #a93242;
+  border-left-color: #ff5368;
+  box-shadow: inset 0 0 0 1px #ff536833;
+}
+
+.rung-id {
+  font-size: 21px;
+  font-weight: 950;
+}
+
+.rung-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rung-copy strong {
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.rung-copy small {
+  color: #99a9b7;
+  font-size: 10px;
+}
+
+.rung-status {
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+}
+
+.rung-pass .rung-status {
+  color: #67e2aa;
+}
+
+.rung-fail .rung-status {
+  color: #ff7b8a;
+}
+
+.failure-callout {
+  background: #280e13;
+  border: 1px solid #812b38;
+  border-radius: 9px;
+  color: #ff9caa;
+  font-size: 14px;
+  font-weight: 850;
+  margin: 11px 0 0;
+  padding: 9px 11px;
+}
+}

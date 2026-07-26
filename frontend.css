@@ -1,0 +1,265 @@
+html {
+  background: #060a0f;
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  background: #060a0f;
+  margin: 0;
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+button,
+code,
+kbd {
+  font: inherit;
+}
+
+@scope (.trapdoor-demo) {
+.demo-shell {
+  background:
+    radial-gradient(circle at 14% 0%, #14283a 0, transparent 29%),
+    #060a0f;
+  box-sizing: border-box;
+  color: #f4f8fb;
+  min-height: 100vh;
+  overflow-x: hidden;
+  padding: 18px 22px 24px;
+  width: 100%;
+}
+
+.demo-header {
+  align-items: center;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0 auto 12px;
+  max-width: 1500px;
+}
+
+.identity-block {
+  min-width: 0;
+}
+
+.brand-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.brand-mark {
+  color: #79d0ff;
+  font-size: 15px;
+  font-weight: 1000;
+  letter-spacing: 0.15em;
+}
+
+.blind-chip,
+.stage-chip {
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  padding: 4px 8px;
+}
+
+.blind-chip {
+  background: #132c3b;
+  border: 1px solid #35637d;
+  color: #c1eaff;
+}
+
+.stage-chip {
+  background: #2a1f3d;
+  border: 1px solid #654b8b;
+  color: #dcc5ff;
+}
+
+.demo-header h1 {
+  font-size: clamp(22px, 2.1vw, 34px);
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  margin: 0;
+  max-width: 960px;
+}
+
+.controls {
+  align-items: stretch;
+  display: flex;
+  gap: 10px;
+}
+
+.controls button {
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 900;
+  min-height: 52px;
+  padding: 0 17px;
+}
+
+.reset-button {
+  background: #151d25;
+  border: 1px solid #41505d;
+  color: #dbe6ee;
+}
+
+.reset-button .keycap {
+  background: #283542;
+  border: 1px solid #566675;
+  border-radius: 4px;
+  margin-left: 5px;
+  padding: 2px 5px;
+}
+
+.advance-button {
+  align-items: center;
+  background: #e8f5fc;
+  border: 1px solid #ffffff;
+  color: #071018;
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  min-width: 190px;
+}
+
+.advance-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.source-banner {
+  align-items: center;
+  background: #0c2635;
+  border: 1px solid #2e6f8f;
+  border-radius: 10px;
+  display: grid;
+  gap: 8px 18px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(310px, auto);
+  margin: 0 auto 9px;
+  max-width: 1500px;
+  padding: 9px 12px;
+}
+
+.source-banner strong {
+  color: #d8f3ff;
+  font-size: 14px;
+}
+
+.source-banner span {
+  color: #8bd7fa;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.source-banner code {
+  color: #acd8eb;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.stage-track {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  margin: 0 auto 9px;
+  max-width: 1500px;
+}
+
+.stage-step {
+  align-items: center;
+  border: 1px solid #303b46;
+  border-radius: 6px;
+  color: #74828d;
+  display: flex;
+  font-size: 9px;
+  font-weight: 850;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-step .step-number {
+  border-radius: 50%;
+  display: grid;
+  flex: 0 0 17px;
+  height: 17px;
+  place-items: center;
+}
+
+.current {
+  background: #21334a;
+  border-color: #6cb9e8;
+  color: #e4f5ff;
+}
+
+.current .step-number {
+  background: #78d1ff;
+  color: #071018;
+}
+
+.complete {
+  background: #10271e;
+  border-color: #2d6650;
+  color: #8bc9ad;
+}
+
+.complete .step-number {
+  background: #3b966c;
+  color: #f3fff9;
+}
+
+.upcoming .step-number {
+  background: #222c35;
+}
+
+.panel-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+  margin: 0 auto;
+  max-width: 1500px;
+}
+
+@media (max-width: 1100px) {
+  .demo-header {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+  }
+
+  .controls {
+    justify-content: stretch;
+  }
+
+  .controls button {
+    flex: 1;
+  }
+
+  .source-banner {
+    grid-template-columns: 1fr auto;
+  }
+
+  .source-banner code {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .stage-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .panel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+}

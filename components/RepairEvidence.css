@@ -1,0 +1,159 @@
+@scope (.trapdoor-demo) {
+.panel {
+  background: #111820;
+  border: 1px solid #2e3b49;
+  border-radius: 14px;
+  color: #f4f8fb;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.repair-panel {
+  padding: 18px;
+}
+
+.panel-heading {
+  margin-bottom: 9px;
+}
+
+.eyebrow {
+  color: #83b6d8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  margin: 0 0 3px;
+}
+
+.panel-heading h2 {
+  font-size: 25px;
+  line-height: 1;
+  margin: 0;
+}
+
+.repair-card {
+  border: 1px solid;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+}
+
+.repair-title {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.repair-title strong {
+  font-size: 13px;
+}
+
+.repair-title span {
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 950;
+  padding: 3px 5px;
+}
+
+.repair-card p,
+.repair-card .repair-evidence {
+  font-size: 10px;
+  line-height: 1.25;
+  margin: 5px 0 0;
+}
+
+.repair-card .repair-evidence {
+  display: block;
+  font-size: 11px;
+}
+
+.broad {
+  background: #321116;
+  border-color: #9a3441;
+}
+
+.broad .repair-title span {
+  background: #6a1f2a;
+  color: #ff9eaa;
+}
+
+.broad .repair-evidence {
+  color: #ff8493;
+}
+
+.narrow {
+  background: #102a20;
+  border-color: #2e7b5e;
+}
+
+.narrow .repair-title span {
+  background: #17553d;
+  color: #79e8b5;
+}
+
+.narrow .repair-evidence {
+  color: #6de0aa;
+}
+
+.muted {
+  background: #171f27;
+  border-color: #33404b;
+  color: #8997a3;
+}
+
+.muted .repair-title span {
+  background: #252f38;
+  color: #8c9aa5;
+}
+
+.muted .repair-evidence {
+  color: #83919c;
+}
+
+.hash-area,
+.answer-key {
+  border-radius: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+}
+
+.hash-area {
+  background: #091018;
+  border: 1px solid #2c4153;
+}
+
+.hash-area span,
+.answer-key span {
+  color: #8ea8ba;
+  display: block;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+}
+
+.hash-area code {
+  color: #cae8fa;
+  display: block;
+  font-size: 9px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.answer-key p {
+  font-size: 11px;
+  line-height: 1.25;
+  margin: 4px 0 0;
+}
+
+.locked {
+  background: #1c242c;
+  border: 1px solid #3a4650;
+  color: #a3afb8;
+}
+
+.revealed {
+  background: #132c32;
+  border: 1px solid #2d7888;
+  color: #d7f7ff;
+}
+}

@@ -1,0 +1,125 @@
+@scope (.trapdoor-demo) {
+.panel {
+  background: #111820;
+  border: 1px solid #2e3b49;
+  border-radius: 14px;
+  color: #f4f8fb;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.matrix-panel {
+  padding: 18px;
+}
+
+.panel-heading {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.eyebrow {
+  color: #83b6d8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  margin: 0 0 3px;
+}
+
+.panel-heading h2 {
+  font-size: 25px;
+  line-height: 1;
+  margin: 0;
+}
+
+.matrix-count {
+  color: #7de4b2;
+  font-size: 13px;
+  font-weight: 950;
+}
+
+.table-wrap {
+  overflow: hidden;
+}
+
+table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+th {
+  border-bottom: 1px solid #40505e;
+  color: #91a9ba;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  padding: 5px 6px 7px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+th:first-child {
+  width: 50%;
+}
+
+td {
+  border-bottom: 1px solid #25313c;
+  font-size: 11px;
+  padding: 6px;
+  vertical-align: middle;
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+td:first-child strong {
+  color: #ddecf7;
+  display: inline-block;
+  font-size: 11px;
+  margin-right: 7px;
+}
+
+td:first-child span {
+  color: #aebdca;
+}
+
+td small {
+  color: #8c9ca8;
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  margin-left: 5px;
+}
+
+.verdict,
+.locked-result {
+  border-radius: 4px;
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: 0.03em;
+  padding: 3px 5px;
+}
+
+.eligible {
+  background: #12392a;
+  color: #66e1a8;
+}
+
+.denied {
+  background: #41151b;
+  color: #ff8290;
+}
+
+.review {
+  background: #3d300f;
+  color: #f6cf6a;
+}
+
+.locked-result {
+  background: #212c36;
+  color: #8fa0ad;
+}
+}
