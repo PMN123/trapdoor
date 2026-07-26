@@ -42,13 +42,16 @@ found - never what a model said.
 """
 
 import os;
+import from jaclang.byllm.lib { Model }
 import from engine.clauses { check_clause }
 import from engine.ead_2022 {
     EAD_SNAPSHOT_DATE, ensure_graph, source_hash
 }
 import from engine.policy {
-    Applicant, CaseBook, Clause, ClauseCheck, ClauseStatus, Contains, Guards,
-    Holds, Invariant, Outcome, Policy, Precedes, Produced, Source, Sourced,
+    Applicant, Attempt, CaseBook, Clause, ClauseCheck, ClauseStatus, Concerns,
+    Contains, Guards,
+    Holds, Invariant, Ledger, Logged, Outcome, Policy, Precedes, Produced,
+    Source, Sourced,
     Verdict
 }
 
@@ -402,6 +405,154 @@ def:pub replay_control_pack -> list[TraceView] {
         views.append(_run_case(applicant));
     }
     return views;
+}
+
+# ==========================================================================
+# The agent - one planning loop, three walker-backed tools.
+#
+# `form_hypothesis` is the only place a model touches Trapdoor, and it cannot
+# decide anything: its tools are the same deterministic walker the tests use,
+# so whatever it claims, `run_probe` re-runs the walker and believes the
+# trace. The blind zone is enforced by the tool grant - there is no tool here
+# that can reach eCFR, the Federal Register, or any post-2022-01-01 text.
+# ==========================================================================
+
+glob llm: any = Model(model_name=os.getenv("LLM_MODEL", "ollama_chat/qwen3.6"));  # jac:ignore[W1037]
+
+# Every tool call the agent makes, in order. This is the agent-activity panel.
+glob TOOL_CALL_LOG: list[str] = [];
+
+obj Hypothesis {
+    has defect_pattern: str;
+    has clause_id: str;
+    has statement: str;
+    has probe_case_id: str;
+}
+
+sem Hypothesis = "A stated, testable claim about how the regulation fails a real person.";
+sem Hypothesis.defect_pattern = "The shape of the defect. Use TEMPORAL_DEADLOCK when a deadline "
+    "runs out while the person waits on the agency; MISMATCHED_MEASUREMENT_SCOPE when a test "
+    "measured on one population gates a different one; UNSATISFIABLE_CONJUNCTION when "
+    "individually reasonable conditions can almost never hold together.";
+sem Hypothesis.clause_id = "The id of the single clause you expect to fail, for example 'C5'.";
+sem Hypothesis.statement = "One sentence naming who is harmed and why the clause produces that harm.";
+sem Hypothesis.probe_case_id = "The case id of the seeded applicant that demonstrates it, for example 'C-001'.";
+
+obj ProbeRun {
+    has attempt_id: str;
+    has goal: str;
+    has hypothesis: Hypothesis;
+    has tool_calls: list[str];
+    has trace: TraceView;
+    has confirmed: bool;
+}
+
+
+"""List the seeded applicants the agent is allowed to reason about."""
+def list_seeded_cases -> list[str] {
+    TOOL_CALL_LOG.append("list_seeded_cases()");
+    return [f"{view.case_id}: {view.label}" for view in list_cases()];
+}
+
+sem list_seeded_cases = "List every seeded applicant as 'case_id: description'. "
+    "Call this first so you use real case ids.";
+
+
+"""Read one clause of the pinned 2022-01-01 regulation. Blind zone: nothing later is reachable."""
+def read_clause(clause_id: str) -> str {
+    TOOL_CALL_LOG.append(f"read_clause({clause_id})");
+    for clause in _ordered_clauses() {
+        if clause.clause_id == clause_id {
+            return f"{clause.clause_id} ({clause.citation}) {clause.heading}: {clause.text}";
+        }
+    }
+    return f"No clause '{clause_id}' exists in this policy.";
+}
+
+sem read_clause = "Read the text of one clause of the regulation as it stood on 2022-01-01.";
+sem read_clause.clause_id = "A clause id from C1 to C5.";
+
+
+"""Spawn the deterministic Evaluate walker over the graph and hand back its ordered trace."""
+def evaluate_case_tool(case_id: str) -> TraceView {
+    TOOL_CALL_LOG.append(f"evaluate_case({case_id})");
+    return evaluate_case(case_id);
+}
+
+sem evaluate_case_tool = "Run one seeded applicant through the deterministic eligibility walker. "
+    "Returns the verdict, the ordered list of clause ids the walker visited, and the first "
+    "clause that failed. This walker is the only authority on eligibility - trust its trace "
+    "over your own reading of the text.";
+sem evaluate_case_tool.case_id = "A case id returned by list_seeded_cases, for example 'C-001'.";
+
+
+def form_hypothesis(goal: str) -> Hypothesis by llm(
+    tools=[list_seeded_cases, read_clause, evaluate_case_tool],
+    max_react_iterations=8
+);
+
+sem form_hypothesis = "You are auditing a federal regulation as it stood on 2022-01-01 for "
+    "structural defects that harm people who complied with it. Work by evidence: list the "
+    "seeded cases, read the clauses, run candidates through the evaluator, and read the "
+    "returned trace. Then state one hypothesis naming the single clause that fails and the "
+    "case that proves it.";
+sem form_hypothesis.goal = "What the auditor has been asked to look for.";
+
+
+"""Locate a persisted Outcome node by its id so the Attempt can be linked to it."""
+def _find_outcome(outcome_id: str) -> Outcome | None {
+    for book in [root --> [?:CaseBook]] {
+        for applicant in [book ->:Holds:-> [?:Applicant]] {
+            for outcome in [applicant ->:Produced:-> [?:Outcome]] {
+                if outcome.outcome_id == outcome_id {
+                    return outcome;
+                }
+            }
+        }
+    }
+    return None;
+}
+
+
+def:pub run_probe(goal: str) -> ProbeRun {
+    _ = ensure_graph();
+    TOOL_CALL_LOG.clear();
+
+    hypothesis = form_hypothesis(goal);
+    calls = [entry for entry in TOOL_CALL_LOG];
+
+    # The model proposed; the walker decides. Whatever the hypothesis claims,
+    # the verdict below comes from re-running the deterministic evaluator.
+    trace = evaluate_case(hypothesis.probe_case_id);
+    confirmed = trace.verdict == Verdict.DENIED
+        and trace.first_failing_clause == hypothesis.clause_id;
+
+    ledger = [root --> [?:Ledger]][0];
+    seq = len([ledger ->:Logged:-> [?:Attempt]]) + 1;
+    attempt = Attempt(
+        attempt_id=f"A{seq}",
+        goal=goal,
+        defect_pattern=hypothesis.defect_pattern,
+        hypothesis=hypothesis.statement,
+        probe_case_id=hypothesis.probe_case_id,
+        tool_calls=calls,
+        confirmed=confirmed
+    );
+    ledger +>:Logged:+> attempt;
+
+    outcome = _find_outcome(trace.outcome_id);
+    if outcome is not None {
+        attempt +>:Concerns:+> outcome;
+    }
+
+    return ProbeRun(
+        attempt_id=attempt.attempt_id,
+        goal=goal,
+        hypothesis=hypothesis,
+        tool_calls=calls,
+        trace=trace,
+        confirmed=confirmed
+    );
 }
 
 # --------------------------------------------------------------------------
