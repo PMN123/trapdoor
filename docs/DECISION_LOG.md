@@ -6,6 +6,29 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D21. Phase 3 and the first client pass remain blocked at the integrity gate
+
+**Trigger.** P1 and P2 each reported their assigned work complete and asked for independent
+acceptance review and their next prompts.
+
+**Decision.** Do not advance either owner to Phase 4 or a stretch feature. P1's deterministic
+engine flow is strong and repeatable, but the answer key carries the wrong filing-window year,
+dynamic 240-day grading contradicts static prose, and the freeze omits a field later used to grade
+the reveal. P2's ingester and four-panel shell pass, but its Phase 3 client path is still a set of
+shadow types, placeholders, a hard-coded 540-day proposal, and a browser-side substitute for the
+server freeze. The merged server passes 39 tests, while the web client has no exported `app` and
+cannot build or mount.
+
+**Sequence.** P1 first corrects legal ground truth, grading prose, seal coverage, and durable draft
+provenance, then creates the P1-owned mounted integration base. P2 starts only from that exact
+integration SHA and replaces every placeholder with the live Phase 3 contract. Neither owner edits
+the other's files. Phase 4 remains closed until the integrated build, real browser flow, visual
+preflight, and reset-race test all pass.
+
+Full evidence and the two handoff prompts: R009 in `docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
 ### D20. TasteSkill is an adapted UI audit, not a dashboard generator
 
 **Trigger.** The user asked to use TasteSkill so the shipped frontend does not look generically
