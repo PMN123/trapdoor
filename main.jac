@@ -188,7 +188,7 @@ walker Evaluate {
         if subject is None {
             skip;
         }
-        check = check_clause(here, subject);
+        check = check_clause(here, subject, here.param_days);
         self.trace.append(here.clause_id);
         self.steps.append(check);
 

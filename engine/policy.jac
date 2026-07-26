@@ -172,4 +172,10 @@ obj ClauseCheck {
     has clause_id: str;
     has status: ClauseStatus;
     has reason: str;
+    # Stable machine-readable branch id, e.g. "CAP_ELAPSED". `reason` is prose
+    # for humans and may be reworded freely; `code` is what the minimiser and
+    # the regression walker compare on, so "denied at C5" and "denied at C5
+    # *because the 180-day cap elapsed*" stay distinguishable without anyone
+    # matching on English.
+    has code: str = "";
 }

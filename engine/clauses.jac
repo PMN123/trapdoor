@@ -45,47 +45,81 @@ def _days_between(later: str, earlier: str) -> int {
 }
 
 
-def _pass(clause_id: str, reason: str) -> ClauseCheck {
-    return ClauseCheck(clause_id=clause_id, status=ClauseStatus.PASS, reason=reason);
+def _pass(clause_id: str, code: str, reason: str) -> ClauseCheck {
+    return ClauseCheck(clause_id=clause_id, status=ClauseStatus.PASS, code=code, reason=reason);
 }
 
 
-def _fail(clause_id: str, reason: str) -> ClauseCheck {
-    return ClauseCheck(clause_id=clause_id, status=ClauseStatus.FAIL, reason=reason);
+def _fail(clause_id: str, code: str, reason: str) -> ClauseCheck {
+    return ClauseCheck(clause_id=clause_id, status=ClauseStatus.FAIL, code=code, reason=reason);
 }
 
 
-def _unknown(clause_id: str, reason: str) -> ClauseCheck {
-    return ClauseCheck(clause_id=clause_id, status=ClauseStatus.INDETERMINATE, reason=reason);
+def _unknown(clause_id: str, code: str, reason: str) -> ClauseCheck {
+    return ClauseCheck(
+        clause_id=clause_id, status=ClauseStatus.INDETERMINATE, code=code, reason=reason
+    );
 }
 
 
 """Apply one clause to one applicant. Dispatch is on `Clause.test_key`, which is graph data.
 
-The branches below appear in the order the section states them: (d)(1)(i)
-timely filing, (d)(1)(ii) same category, then the two independent conditions
+The branches appear in the order the section states them: (d)(1)(i) timely
+filing, (d)(1)(ii) same category, then the two independent conditions
 (d)(1)(iii) carries, then the (d)(3) termination rule.
+
+`param_days` is passed in rather than read off the clause so a staged patch
+can be evaluated against an overlay without anyone writing to the
+authoritative `Clause` node. Callers that want the real rule pass
+`clause.param_days`.
+
+Facts can be absent. An applicant record with a missing date or a missing
+category resolves to INDETERMINATE rather than crashing or guessing - which
+is what makes it safe for the minimiser to delete facts one at a time.
 """
-def check_clause(clause: Clause, applicant: Applicant) -> ClauseCheck {
+def check_clause(clause: Clause, applicant: Applicant, param_days: int) -> ClauseCheck {
     cid = clause.clause_id;
 
     if clause.test_key == "timely_filing" {
         if applicant.renewal_filed_on == "" {
-            return _fail(cid, "No renewal request was filed.");
+            return _fail(cid, "NOT_FILED", "No renewal request was filed.");
+        }
+        if applicant.ead_expires_on == "" {
+            return _unknown(
+                cid,
+                "NO_EXPIRY_DATE",
+                "No EAD expiration date is recorded, so timeliness cannot be determined."
+            );
         }
         lead = _days_between(applicant.ead_expires_on, applicant.renewal_filed_on);
         if lead >= 0 {
-            return _pass(cid, f"Renewal properly filed {lead} days before the EAD expired.");
+            return _pass(
+                cid,
+                "FILED_BEFORE_EXPIRY",
+                f"Renewal properly filed {lead} days before the EAD expired."
+            );
         }
-        return _fail(cid, f"Renewal filed {-lead} days after the EAD expired - not timely.");
+        return _fail(
+            cid, "FILED_LATE", f"Renewal filed {-lead} days after the EAD expired - not timely."
+        );
     }
 
     if clause.test_key == "same_category_renewal" {
+        if applicant.category == "" or applicant.renewal_category == "" {
+            return _unknown(
+                cid,
+                "CATEGORY_UNKNOWN",
+                "The expiring or the renewal category is not recorded, so they cannot be compared."
+            );
+        }
         if applicant.renewal_category == applicant.category {
-            return _pass(cid, f"Renewal filed in the same category ({applicant.category}).");
+            return _pass(
+                cid, "SAME_CATEGORY", f"Renewal filed in the same category ({applicant.category})."
+            );
         }
         return _fail(
             cid,
+            "CATEGORY_SWITCH",
             f"Renewal filed under {applicant.renewal_category}, not the expiring category {applicant.category}."
         );
     }
@@ -94,22 +128,35 @@ def check_clause(clause: Clause, applicant: Applicant) -> ClauseCheck {
         if applicant.continuing_eligibility == "yes" {
             return _pass(
                 cid,
+                "CLASS_CONTINUES",
                 "Eligibility to apply for employment authorization continues notwithstanding expiration."
             );
         }
         if applicant.continuing_eligibility == "no" {
-            return _fail(cid, "Eligibility to apply ended on or before the expiration date.");
+            return _fail(
+                cid, "CLASS_ENDED", "Eligibility to apply ended on or before the expiration date."
+            );
         }
         return _unknown(
             cid,
+            "CLASS_UNKNOWN",
             "Continuing class eligibility is unknown on this record - a human must resolve it."
         );
     }
 
     if clause.test_key == "no_prerequisite_adjudication" {
+        if applicant.category == "" {
+            return _unknown(
+                cid,
+                "CATEGORY_UNKNOWN",
+                "No employment authorization category is recorded, so the prerequisite-adjudication "
+                    + "condition cannot be evaluated."
+            );
+        }
         if applicant.category in NO_PREREQUISITE_ADJUDICATION_CATEGORIES {
             return _pass(
                 cid,
+                "NO_PREREQUISITE",
                 f"Category {applicant.category} does not require adjudication of an underlying "
                     + "application or petition first. (Evaluator classification - see the "
                     + "category note; the section does not list categories.)"
@@ -117,6 +164,7 @@ def check_clause(clause: Clause, applicant: Applicant) -> ClauseCheck {
         }
         return _fail(
             cid,
+            "PREREQUISITE_ADJUDICATION",
             f"Category {applicant.category} requires an underlying application or petition to be "
                 + "adjudicated before the renewal, so no automatic extension runs. (Evaluator "
                 + "classification - see the category note; the section does not list categories.)"
@@ -124,32 +172,58 @@ def check_clause(clause: Clause, applicant: Applicant) -> ClauseCheck {
     }
 
     if clause.test_key == "extension_window" {
+        if applicant.ead_expires_on == "" {
+            return _unknown(
+                cid,
+                "NO_EXPIRY_DATE",
+                "No EAD expiration date is recorded, so the extension window cannot be measured."
+            );
+        }
+        if applicant.as_of == "" {
+            return _unknown(
+                cid,
+                "NO_AS_OF_DATE",
+                "No as-of date is recorded, so the extension window cannot be measured."
+            );
+        }
         elapsed = _days_between(applicant.as_of, applicant.ead_expires_on);
         if elapsed <= 0 {
-            return _pass(cid, f"EAD has not expired yet ({-elapsed} days of face validity remain).");
+            return _pass(
+                cid,
+                "NOT_YET_EXPIRED",
+                f"EAD has not expired yet ({-elapsed} days of face validity remain)."
+            );
         }
         if applicant.renewal_denied {
             return _fail(
-                cid, "The automatic extension terminated when USCIS denied the renewal request."
+                cid,
+                "RENEWAL_DENIED",
+                "The automatic extension terminated when USCIS denied the renewal request."
             );
         }
         if not applicant.renewal_pending {
             return _fail(
-                cid, "The renewal request is no longer pending, so no automatic extension runs."
+                cid,
+                "PENDING_ENDED",
+                "The renewal request is no longer pending, so no automatic extension runs."
             );
         }
-        if elapsed <= clause.param_days {
+        if elapsed <= param_days {
             return _pass(
                 cid,
-                f"Day {elapsed} of the {clause.param_days}-day automatic extension - still covered."
+                "WITHIN_CAP",
+                f"Day {elapsed} of the {param_days}-day automatic extension - still covered."
             );
         }
         return _fail(
             cid,
+            "CAP_ELAPSED",
             f"Renewal still pending on day {elapsed}, but the automatic extension caps at "
-            + f"{clause.param_days} days. Work authorization lapsed {elapsed - clause.param_days} days ago."
+                + f"{param_days} days. Work authorization lapsed {elapsed - param_days} days ago."
         );
     }
 
-    return _unknown(cid, f"No deterministic test is registered for key '{clause.test_key}'.");
+    return _unknown(
+        cid, "NO_TEST", f"No deterministic test is registered for key '{clause.test_key}'."
+    );
 }
