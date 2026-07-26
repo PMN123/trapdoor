@@ -10,16 +10,17 @@
   white-space: nowrap;
 }
 
-/* No count exists yet - do not dress an absence up as a score. */
+/* No count exists yet - do not dress an absence up as a score. Dotted is the
+   not-run edge everywhere in this UI. */
 .matrix-count.unknown {
   background: #141c24;
-  border: 1px dashed #55646f;
+  border: 1px dotted #55646f;
   color: #93a3b1;
 }
 
 .matrix-caption {
   color: #a9bccb;
-  font-size: 14px;
+  font-size: 16px;
   margin: 0;
 }
 
@@ -36,7 +37,7 @@ table {
 thead th {
   background: #0a1119;
   color: #7f93a3;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.1em;
   padding: 4px 8px;
@@ -63,22 +64,24 @@ tbody td strong {
 tbody td span {
   color: #c3d3df;
   display: block;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.2;
 }
 
 tbody td em {
   color: #7f93a3;
-  font-size: 12px;
+  font-size: 14px;
   font-style: normal;
   font-weight: 900;
   letter-spacing: 0.06em;
 }
 
+/* A verdict is the largest thing in its cell - it is the answer the row exists
+   to deliver. Each verdict also carries its own border-style. */
 .verdict {
   border-radius: 6px;
   display: inline-block !important;
-  font-size: 18px !important;
+  font-size: 22px !important;
   font-weight: 1000;
   padding: 2px 10px;
 }
@@ -91,22 +94,22 @@ tbody td em {
 
 .denied {
   background: #2a1114;
-  border: 1px solid #8d3b42;
+  border: 3px double #d0666f;
   color: #ff9a8b !important;
 }
 
 .review {
   background: #3a2d10;
-  border: 1px solid #c39534;
+  border: 1px dashed #c39534;
   color: #ffd479 !important;
 }
 
 .locked-result {
-  border: 1px dashed #55646f;
+  border: 1px dotted #55646f;
   border-radius: 6px;
   color: #93a3b1 !important;
   display: inline-block !important;
-  font-size: 18px !important;
+  font-size: 22px !important;
   font-weight: 900;
   padding: 2px 10px;
 }
@@ -118,10 +121,12 @@ tbody td small {
   font-weight: 900;
 }
 
+/* The walked path is supporting metadata here - the ladder panel is where it
+   is read as evidence, at evidence size. */
 .trace-cell {
   color: #8fa2b1 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px !important;
+  font-size: 14px !important;
   font-weight: 600 !important;
 }
 
