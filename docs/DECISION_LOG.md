@@ -6,6 +6,26 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D23. Prefer a working demo over internal completeness
+
+**Trigger.** With P2's pre-integration CSS complete and P1's mounted integration still in progress,
+the user asked to unblock the teammate and prioritise a working hackathon demo over internal
+accuracy or completeness.
+
+**Decision.** Use the latest pushed ancestry-safe baseline to start independent P2-owned work while
+P1 finishes the mounted integration. Cut or simplify internals when that produces a more reliable
+end-to-end demo in the remaining hours. Do not relax truthful labels, source provenance, visible
+fallback disclosure, or the rule that Jac—not the LLM or the cinematic layer—determines the
+displayed result.
+
+**Handoff boundary.** `c124f7f255560196b2e1e942303e553d63888865` is the safe base SHA and already
+contains `9f487e0`. It is not the final mounted-integration SHA; P1's newer `main.jac`,
+`engine/answer_key.jac`, and `jac.toml` changes remain uncommitted. P2 may branch from the safe base
+and cherry-pick `34a1fd7` and `b613730`, but live-browser acceptance still waits for the next
+committed mounted integration SHA.
+
+---
+
 ### D22. Koyal is a gated cinematic regression, not a proof engine
 
 **Trigger.** Organizers announced a Koyal creative-use subtrack with three free Pro minutes and
