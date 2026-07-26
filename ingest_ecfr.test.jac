@@ -18,6 +18,18 @@ glob EMBEDDED_SECTION_XML: str = """
 """;
 
 
+glob NAMESPACED_SECTION_XML: str = """
+<ecfr:ECFR xmlns:ecfr="urn:ecfr">
+  <ecfr:DIV8 N="274a.13" TYPE="SECTION">
+    <ecfr:HEAD>§ 274a.13 Namespaced test section.</ecfr:HEAD>
+    <ecfr:P>(d) Opening clause <ecfr:XREF>HIDDEN XREF <ecfr:CITA>HIDDEN NESTED CITA</ecfr:CITA></ecfr:XREF> still applies after omitted history.</ecfr:P>
+    <ecfr:EFFDNOTE>HIDDEN NOTE <ecfr:XREF>HIDDEN NESTED XREF</ecfr:XREF></ecfr:EFFDNOTE>
+    <ecfr:P>(e) Following clause is preserved.</ecfr:P>
+  </ecfr:DIV8>
+</ecfr:ECFR>
+""";
+
+
 test "forbidden elements and descendants disappear offline" {
     sanitized: SanitizedSection = sanitize_section_xml(
         EMBEDDED_SECTION_XML
@@ -35,6 +47,26 @@ test "forbidden elements and descendants disappear offline" {
     assert "88 FR 99999" not in sanitized.body;
     assert "DIRECT AMENDMENT HISTORY" not in sanitized.body;
     assert "85 FR 38628" not in sanitized.body;
+}
+
+
+test "namespaces cannot bypass nested stripping or erase clause tails" {
+    sanitized: SanitizedSection = sanitize_section_xml(
+        NAMESPACED_SECTION_XML
+    );
+    assert sanitized.removal_counts["XREF"] == 2;
+    assert sanitized.removal_counts["EFFDNOTE"] == 1;
+    assert sanitized.removal_counts["CITA"] == 1;
+    assert sanitized.stripped_count == 4;
+    assert "XREF" not in sanitized.sanitized_xml;
+    assert "EFFDNOTE" not in sanitized.sanitized_xml;
+    assert "CITA" not in sanitized.sanitized_xml;
+    assert "HIDDEN XREF" not in sanitized.body;
+    assert "HIDDEN NESTED CITA" not in sanitized.body;
+    assert "HIDDEN NOTE" not in sanitized.body;
+    assert "HIDDEN NESTED XREF" not in sanitized.body;
+    assert "(d) Opening clause still applies after omitted history." in sanitized.body;
+    assert "(e) Following clause is preserved." in sanitized.body;
 }
 
 
@@ -60,7 +92,7 @@ test "fixture schema and digest are deterministic offline" {
     assert fixture["citation"] == CITATION;
     assert fixture["snapshot_date"] == SNAPSHOT_DATE;
     assert fixture["source_url"] == SOURCE_URL;
-    assert fixture["ingest_mode"] == "official_ecfr_title_8_snapshot";
+    assert fixture["ingest_mode"] == "INGESTED";
     assert stripped_elements == ["XREF", "EFFDNOTE", "CITA"];
     assert counts == {"XREF": 1, "EFFDNOTE": 1, "CITA": 2};
     assert fixture["stripped_count"] == 4;
@@ -79,8 +111,11 @@ test "committed EAD fixture is sanitized and historically bounded" {
     assert fixture["citation"] == "8 CFR 274a.13";
     assert fixture["snapshot_date"] == "2022-01-01";
     assert fixture["source_url"] == SOURCE_URL;
+    assert fixture["ingest_mode"] == "INGESTED";
     assert counts == {"XREF": 0, "EFFDNOTE": 0, "CITA": 1};
     assert fixture["stripped_count"] == 1;
+    assert fixture["body_sha256"] ==
+        "9124bf81a28322ac3e2407a0a0dec9937d0d9d8f2e7b7e52573a2ee340f1f9a0";
     assert fixture["body_sha256"] == sha256(
         body.encode("utf-8")
     ).hexdigest();

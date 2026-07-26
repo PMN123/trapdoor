@@ -129,7 +129,7 @@ def build_fixture(xml_text: str) -> FixtureData {
         "snapshot_date": SNAPSHOT_DATE,
         "source_url": SOURCE_URL,
         "body": sanitized.body,
-        "ingest_mode": "official_ecfr_title_8_snapshot",
+        "ingest_mode": "INGESTED",
         "stripped_elements": FORBIDDEN_TAGS.copy(),
         "removal_counts": sanitized.removal_counts,
         "stripped_count": sanitized.stripped_count,
