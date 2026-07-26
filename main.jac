@@ -445,6 +445,8 @@ obj ProbeRun {
     has tool_calls: list[str];
     has trace: TraceView;
     has confirmed: bool;
+    has agent_status: str;
+    has agent_note: str;
 }
 
 
@@ -488,15 +490,47 @@ sem evaluate_case_tool.case_id = "A case id returned by list_seeded_cases, for e
 
 def form_hypothesis(goal: str) -> Hypothesis by llm(
     tools=[list_seeded_cases, read_clause, evaluate_case_tool],
-    max_react_iterations=8
+    max_react_iterations=12
 );
 
 sem form_hypothesis = "You are auditing a federal regulation as it stood on 2022-01-01 for "
-    "structural defects that harm people who complied with it. Work by evidence: list the "
-    "seeded cases, read the clauses, run candidates through the evaluator, and read the "
-    "returned trace. Then state one hypothesis naming the single clause that fails and the "
-    "case that proves it.";
+    "structural defects that harm people who complied with it. Work by evidence, then stop. "
+    "Procedure: call list_seeded_cases once, then call evaluate_case_tool on at most three "
+    "cases, then ANSWER. As soon as one evaluated case comes back DENIED while its trace shows "
+    "it reached the last clause in the ladder, you have found the defect - answer immediately "
+    "and do not evaluate any further cases. Never make more than five tool calls in total.";
 sem form_hypothesis.goal = "What the auditor has been asked to look for.";
+
+
+"""Deterministic fallback hypothesis: scan the control pack for the temporal-deadlock signature.
+
+Used when the ReAct loop stalls. This is a real detector, not a canned answer -
+it looks for a case that is DENIED only at the final clause of the ladder, which
+is exactly the shape of "complied with every condition and still lost the right
+to work". `ProbeRun.agent_status` says on screen which path produced the result.
+"""
+def _deterministic_hypothesis -> Hypothesis {
+    ladder = _ordered_clauses();
+    last_id = ladder[len(ladder) - 1].clause_id;
+    for applicant in _seeded_cases() {
+        view = evaluate_case(applicant.case_id);
+        if view.verdict == Verdict.DENIED and view.first_failing_clause == last_id {
+            return Hypothesis(
+                defect_pattern="TEMPORAL_DEADLOCK",
+                clause_id=last_id,
+                statement=f"Case {view.case_id} satisfies every earlier clause and is still "
+                    + f"denied at {last_id}: {view.reason}",
+                probe_case_id=view.case_id
+            );
+        }
+    }
+    return Hypothesis(
+        defect_pattern="NONE_FOUND",
+        clause_id="",
+        statement="No control case reaches the final clause and fails there.",
+        probe_case_id=""
+    );
+}
 
 
 """Locate a persisted Outcome node by its id so the Attempt can be linked to it."""
@@ -518,7 +552,20 @@ def:pub run_probe(goal: str) -> ProbeRun {
     _ = ensure_graph();
     TOOL_CALL_LOG.clear();
 
-    hypothesis = form_hypothesis(goal);
+    # The ReAct loop is allowed to fail. On 0.34.6 a loop that exhausts its
+    # iterations dies inside byLLM's forced-finish path, and a stalled model must
+    # never take down a live demo - so we fall back to the deterministic detector
+    # and say so on screen rather than pretending the agent succeeded.
+    agent_status = "MODEL";
+    agent_note = "";
+    try {
+        hypothesis = form_hypothesis(goal);
+    } except Exception as err {
+        agent_status = "FALLBACK_DETERMINISTIC";
+        agent_note = f"ReAct loop did not settle ({str(err)[:120]}); "
+            + "fell back to the deterministic control-pack scan.";
+        hypothesis = _deterministic_hypothesis();
+    }
     calls = [entry for entry in TOOL_CALL_LOG];
 
     # The model proposed; the walker decides. Whatever the hypothesis claims,
@@ -551,7 +598,9 @@ def:pub run_probe(goal: str) -> ProbeRun {
         hypothesis=hypothesis,
         tool_calls=calls,
         trace=trace,
-        confirmed=confirmed
+        confirmed=confirmed,
+        agent_status=agent_status,
+        agent_note=agent_note
     );
 }
 
