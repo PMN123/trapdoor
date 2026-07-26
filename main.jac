@@ -73,6 +73,25 @@ found - never what a model said.
 # digest still matches a payload recomputed from the live graph. A locked
 # view has every answer-key field blank and a populated lock_reason - render
 # the reason, never treat a blank citation as "loading".
+#
+# DEMO MODE - opt-in, environment only. No endpoint, argument, return type or
+# field moved, and nothing below needs a client change.
+#
+#   TRAPDOOR_DRAFT_MODE unset, or "live"   the byLLM path, exactly as before
+#   TRAPDOOR_DRAFT_MODE="cached"           no model call is made at all
+#
+# Cached mode is not a shortcut through the engine: the cached candidate still
+# has to clear the same deterministic validation, staging, regression, freeze
+# and digest checks a model's draft does. What changes is provenance, and it
+# is reported in the vocabulary these views already had -
+# PatchStagingRun.origin and .draft_status are "FALLBACK_CACHED", PatchView
+# .origin and AnswerKeyView.proposal_origin are "FALLBACK_CACHED",
+# ProbeRun.agent_status is "FALLBACK_DETERMINISTIC", and draft_note /
+# agent_note say in words that no model was called. A cached run must never
+# read as a model success on any surface.
+#
+# Only the exact string "cached" selects it. A typo falls through to the live
+# model, because silently switching the model off is the worse failure.
 # ==========================================================================
 """
 
@@ -545,6 +564,41 @@ def:pub replay_control_pack -> list[TraceView] {
 
 glob llm: any = Model(model_name=os.getenv("LLM_MODEL", "ollama_chat/qwen3.6"));  # jac:ignore[W1037]
 
+# --------------------------------------------------------------------------
+# Demo mode. One environment variable, and it is the only thing in this engine
+# that can stop a model from being called.
+#
+# It exists for one reason: a demo in front of a panel must not spend an
+# unbounded number of seconds inside a 35B local model, and "the wifi died" is
+# not a story anyone wants to tell at 5pm. So `TRAPDOOR_DRAFT_MODE=cached`
+# takes the model out of the loop entirely - not attempted, not timed out.
+#
+# What it does NOT do is take the engine out of the loop. The cached candidate
+# goes through `validate_draft`, `stage_pair`, the regression, the append-only
+# freeze and the digest re-check on exactly the terms a model's draft does. A
+# demo mode that skipped the gates would be demonstrating nothing.
+#
+# And it is loud about itself. Both fallbacks here already had a vocabulary for
+# "this did not come from a model" - FALLBACK_CACHED on the draft,
+# FALLBACK_DETERMINISTIC on the probe - so cached mode reuses those words
+# rather than inventing a third status that could read like a success.
+#
+# Deliberately strict: only the exact string "cached" selects it. A misspelled
+# value has to fall through to the live model, because a demo that quietly
+# stopped calling the model is worse than a demo that is slow.
+# --------------------------------------------------------------------------
+
+glob DRAFT_MODE_ENV: str = "TRAPDOOR_DRAFT_MODE";
+glob DRAFT_MODE_LIVE: str = "live";
+glob DRAFT_MODE_CACHED: str = "cached";
+
+
+"""Which mode this process runs in. Live unless the environment explicitly asks for cached."""
+def _draft_mode -> str {
+    raw = os.getenv(DRAFT_MODE_ENV, DRAFT_MODE_LIVE).strip().lower();
+    return DRAFT_MODE_CACHED if raw == DRAFT_MODE_CACHED else DRAFT_MODE_LIVE;
+}
+
 # Every tool call the agent makes, in order. This is the agent-activity panel.
 glob TOOL_CALL_LOG: list[str] = [];
 
@@ -684,13 +738,24 @@ def:pub run_probe(goal: str) -> ProbeRun {
     # and say so on screen rather than pretending the agent succeeded.
     agent_status = "MODEL";
     agent_note = "";
-    try {
-        hypothesis = form_hypothesis(goal);
-    } except Exception as err {
+    if _draft_mode() == DRAFT_MODE_CACHED {
+        # Opt-in deterministic demo mode. The ReAct loop is the slowest thing
+        # in this engine, so cached mode skips it outright rather than racing
+        # it - and says so, in the same words a stalled loop would have used.
         agent_status = "FALLBACK_DETERMINISTIC";
-        agent_note = f"ReAct loop did not settle ({str(err)[:120]}); "
-            + "fell back to the deterministic control-pack scan.";
+        agent_note = f"Deterministic demo mode was selected ({DRAFT_MODE_ENV}="
+            + f"{DRAFT_MODE_CACHED}), so no model call was made and no ReAct loop ran; "
+            + "the hypothesis below came from the deterministic control-pack scan.";
         hypothesis = _deterministic_hypothesis();
+    } else {
+        try {
+            hypothesis = form_hypothesis(goal);
+        } except Exception as err {
+            agent_status = "FALLBACK_DETERMINISTIC";
+            agent_note = f"ReAct loop did not settle ({str(err)[:120]}); "
+                + "fell back to the deterministic control-pack scan.";
+            hypothesis = _deterministic_hypothesis();
+        }
     }
     calls = [entry for entry in TOOL_CALL_LOG];
 
@@ -2015,15 +2080,30 @@ def:pub stage_repair -> PatchStagingRun {
 
     origin = ORIGIN_MODEL;
     draft_note = "";
-    try {
-        draft = draft_patch(brief, clause_brief);
-    } except Exception as err {
+    if _draft_mode() == DRAFT_MODE_CACHED {
+        # Opt-in deterministic demo mode: the model is not called at all - not
+        # attempted, not timed out, no output consumed. The cached candidate is
+        # then handed to `validate_draft` below on exactly the terms a model's
+        # draft would be, so the gate the demo claims is the gate that ran.
         origin = ORIGIN_CACHED;
-        draft_note = f"Typed drafting did not settle ({str(err)[:120]}). Staging the "
-            + "hand-written cached candidate instead - it is a chosen number, not one "
-            + "derived from the counterexample, and origin says so on every surface that "
-            + "shows it.";
+        draft_note = f"Deterministic cached demo mode was selected ({DRAFT_MODE_ENV}="
+            + f"{DRAFT_MODE_CACHED}), so no model call was made on this run. What is "
+            + "staged is the hand-written cached candidate - a chosen number, not one "
+            + "derived from the counterexample - and it still had to clear the same "
+            + "deterministic validation a drafted repair does. Origin says FALLBACK_CACHED "
+            + "on every surface that shows it.";
         draft = _cached_draft(target);
+    } else {
+        try {
+            draft = draft_patch(brief, clause_brief);
+        } except Exception as err {
+            origin = ORIGIN_CACHED;
+            draft_note = f"Typed drafting did not settle ({str(err)[:120]}). Staging the "
+                + "hand-written cached candidate instead - it is a chosen number, not one "
+                + "derived from the counterexample, and origin says so on every surface that "
+                + "shows it.";
+            draft = _cached_draft(target);
+        }
     }
 
     # The draft exactly as it arrived, taken before validation can replace it.
@@ -2081,8 +2161,19 @@ def:pub stage_repair -> PatchStagingRun {
         + "shares the proposal's numbers and differs only in scope. Both are STAGED; "
         + "neither is active.";
     if origin != ORIGIN_MODEL {
-        note = "Staged from the cached fallback, not from the model. The draft below is what "
-            + "was actually drafted, which is not what shipped. " + note;
+        # Two different cached runs, and they must not describe each other. On a
+        # refused draft, `draft` is what the model asked for and is NOT what
+        # shipped. In cached demo mode nothing was drafted, so `draft` is the
+        # cached candidate itself - claiming otherwise would be the same class
+        # of dishonesty this note exists to prevent.
+        preface = "Staged from the cached fallback, not from the model. The draft below is "
+            + "what was actually drafted, which is not what shipped. ";
+        if _draft_mode() == DRAFT_MODE_CACHED {
+            preface = "Staged from the cached fallback in deterministic demo mode. No model "
+                + "was called, so the draft below is the cached candidate itself rather "
+                + "than a model draft that was refused. ";
+        }
+        note = preface + note;
     }
 
     receipts = _record_staging(

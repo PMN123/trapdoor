@@ -2,10 +2,12 @@
 
 **P1 owns this file. P2 reads it and never edits it.** It is the single source of truth for the
 seam between the engine and the client. `TEAM_SPLIT.md` requires it to exist before 11:30; it was
-frozen at **11:20 on 26 July 2026** and has moved five times since (see the changelog at the
-bottom). **The most recent move — ~14:10, the P1 integrity correction — changes one answer-key
-value, the wording of two answer-key strings, every proposal `sha256`, and the meaning of
-`PatchStagingRun.draft`. Read the changelog's last row before the next UI pass.**
+frozen at **11:20 on 26 July 2026** and has moved six times since (see the changelog at the
+bottom). **The last move that requires a UI change is ~14:10, the P1 integrity correction: it
+changes one answer-key value, the wording of two answer-key strings, every proposal `sha256`, and
+the meaning of `PatchStagingRun.draft`. Read that changelog row before the next UI pass.** The
+newest row, ~15:30, adds the opt-in `TRAPDOOR_DRAFT_MODE` demo mode and changes no shape and no
+client code — see *Demo mode* below.
 
 The canonical copy lives in the docstring at the top of [`main.jac`](../main.jac#L10). This file is
 the same contract with worked examples, kept so P2 never has to open an engine file to build against
@@ -537,6 +539,42 @@ is amended (only the rung the counterexample failed at), cannot author a `BROAD_
 candidate, cannot write a `Clause`, and cannot move a `PatchStatus`. `authoritative_param_days` is
 **`180` on both results, always.**
 
+### Demo mode — `TRAPDOOR_DRAFT_MODE`, opt-in, environment only
+
+**No endpoint, argument, return type, field or enum value changes. P2 needs no client change.** One
+environment variable decides whether this engine calls a model at all:
+
+| value | behaviour |
+|---|---|
+| unset, or `live` | the byLLM drafting path and the ReAct probe, exactly as documented above |
+| `cached` | **no model call is made** — not attempted, not timed out, no output consumed |
+
+Default is `live`, and only the exact string `cached` (trimmed, case-insensitive) selects the mode —
+a typo falls through to the live model on purpose, because quietly switching the model off is the
+worse failure.
+
+Cached mode is not a shortcut *through* the engine. The cached 540-day candidate still clears
+`validate_draft`, is staged by `stage_pair`, is regressed against all seven controls, is sealed by
+the append-only `freeze_proposal` under canonical payload `v3`, and has its digest re-verified before
+`reveal_answer_key` opens anything. Every gate documented above is the gate that ran.
+
+What changes is **provenance**, reported in the vocabulary these views already had — so render it the
+way you already render a fallback:
+
+- `PatchStagingRun.origin` and `PatchView.origin` (narrow) → `"FALLBACK_CACHED"`
+- `PatchStagingRun.draft_status` and `PatchDraftRun.draft_status` → `"FALLBACK_CACHED"`
+- `AnswerKeyView.proposal_origin` → `"FALLBACK_CACHED"`
+- `ProbeRun.agent_status` → `"FALLBACK_DETERMINISTIC"`, with `tool_calls == []`
+- `draft_note` and `agent_note` state in words that no model call was made and name the mode
+
+`receipt_id` is still `"S-F-C-001"`, `draft` and the staged candidate are still two records read from
+two places, and the ids are still `NARROW_ELIGIBLE_540` / `BROAD_UNCONDITIONAL_540` — read them off
+`PatchStagingRun`. Because the cached parameter is 540, `reveal_answer_key` grades **`PARTIAL MATCH
+on 2 of 4`**, the same as the live-540 run and unlike the live-240 run.
+
+`EngineStatus.llm_backend` is unchanged and still names the **configured** backend. It is not a claim
+that a call was made — `draft_status` and `agent_status` are the fields that say that.
+
 ### Enums arrive as plain strings
 
 Verified over the wire. These are `str`-based enums, so JSON gives you the bare string — no
@@ -644,3 +682,4 @@ jac start main.jac --no-client        # note the hyphen; --no_client is not a fl
 | **~12:14, 26 Jul** | **Phase 3 — additive only.** Eight new `def:pub` endpoints and their view shapes (`FindingView`, `FactView`, `PatchView`, `RegressionRow`, `RegressionResult`, `ProposalView`, `AnswerKeyView`, `PatchDraft`, `PatchDraftRun`), plus one new string enum `PatchStatus` (`"STAGED"`/`"ACCEPTED"`/`"REJECTED"`) and `draft_status` (`"MODEL"`/`"FALLBACK_CACHED"`). **No v1 endpoint, field or enum value was renamed, removed or reordered** — `TraceView`, `ClauseView`, `CaseView`, `StepView`, `SourceView`, `EngineStatus` and `ProbeRun` are byte-identical to v1. Existing `fixtures/api/*` for the v1 endpoints stay valid apart from the ~11:50 value changes above. (Timestamp corrected from ~13:55 against commit `31efb89`, *docs: publish the Phase 3 contract additions for P2*, 12:14 PDT.) |
 | **13:19, 26 Jul** | **Phase 3 integrity correction. Shapes additive; four behaviours changed and P2 must re-render.** (1) **The model's draft is now the patch under test.** `stage_repair()` drafts through byLLM, validates deterministically, and stages that draft as the candidate `run_regression` runs and `freeze_proposal` hashes; the broad candidate is derived by Jac from the same draft. `PatchDraftRun` is no longer decorative and `agrees_with_staged` asserts identity. (2) **`list_patch_candidates()` returns `[]` until `stage_repair()` succeeds**, and `run_regression` on an unstaged id refuses — a blank patch panel is "not staged", not "loading". Patch ids are now `NARROW_ELIGIBLE_<days>` / `BROAD_UNCONDITIONAL_<days>`; **read them off `PatchStagingRun`**, and note the local model currently drafts **240**, not 540. (3) **`AnswerKeyView.scope_match` moved `True` → `False`** — the comparison is now graded on four dimensions against what 87 FR 26614 actually did (new temporary `(d)(5)`, `(d)(1)` retained, filing window, lapsed authorizations resumed), and `blinding_mode` is `SOURCE_BLIND`. (4) **`freeze_proposal` is append-only** — changed data now returns `frozen=false` with a `REFUSED` note instead of silently re-sealing, and `reveal_answer_key` re-verifies the digest and can return `INTEGRITY FAILURE`. **Additive:** `stage_repair()`, `audit_counts()`, `PatchStagingRun`, `AuditCounts`; `PatchView` +6 fields, `FindingView` +1, `AnswerKeyView` +11. **Nothing was renamed, removed or reordered.** Also: `minimise_finding` and `run_regression` now persist zero `Outcome` nodes. |
 | **~14:10, 26 Jul** | **P1 integrity correction. One value corrected, two behaviours changed, one field added — nothing renamed, removed or reordered.** **(1) Corrected value.** `AnswerKeyView.amendment_filing_window` ends **`2023-10-26`**, not `2022-10-26`; `.summary` says *26 October 2023*. The 18-month window opened 4 May 2022 and closed 26 October 2023 — read off the GPO print of 87 FR 26614. **Regenerate any fixture or caption carrying the old date.** **(2) `AnswerKeyView.comparison` and `.caveat` are now derived, not fixed.** Both used to state that the parameter and the eligibility mechanism agree whatever the booleans said, which was false on the live 240-day draft. Both are now assembled from `matched`/`missed`: the headline count, the verdict sentence, the proposal's own shape clause and the recall-vs-reasoning sentence all follow the grade. **The strings changed; render them verbatim and never restate the count yourself.** Live 240 reads *PARTIAL MATCH on 1 of 4*; the cached 540 fallback reads *2 of 4*. **(3) Canonical payload `v2` → `v3`.** Fifteen keys added so the seal covers every field of the finding, the target clause and the patch — including `Clause.test_key`, which `reveal_answer_key` reads live and grades on. **Every proposal `sha256` recorded before this change is stale.** Full list in *`freeze_proposal` is append-only* above. **(4) Additive:** `PatchStagingRun.receipt_id` (`"S-F-C-001"`), backed by a new append-only `StagingReceipt` graph node. `PatchStagingRun.draft` now carries **the draft as drafted** — on a refused-draft run that is the *refused* draft, not the cached candidate that shipped — and `PatchDraftRun.agrees_with_staged` compares that independent record against the staged patch on all five fields including `rationale`, so it can legitimately be `false`. Repeat `stage_repair()` returns the recorded evidence verbatim. Render *drafted* and *staged* as two things. **No endpoint, field or enum value was renamed, removed or reordered.** Engine suite 41/41. |
+| **~15:30, 26 Jul** | **Demo mode — additive behaviour, zero shape change.** New environment variable `TRAPDOOR_DRAFT_MODE`. Unset or `live` is the default and behaves exactly as every row above describes. `cached` makes no model call at all, on both the drafting path and the probe, while still running deterministic validation, staging, both regressions, the append-only `v3` freeze and the digest re-check. It reports itself through existing fields only — `origin` / `draft_status` `"FALLBACK_CACHED"`, `agent_status` `"FALLBACK_DETERMINISTIC"`, `tool_calls` `[]`, and `draft_note` / `agent_note` saying no model was called. `receipt_id` stays `"S-F-C-001"`, ids stay `NARROW_ELIGIBLE_540` / `BROAD_UNCONDITIONAL_540`, and the answer key grades `PARTIAL MATCH on 2 of 4`. **No endpoint, argument, return type, field or enum value was added, renamed, removed or reordered, and P2 needs no client change.** Full note in *Demo mode* above. Engine suite 47/47, identical under `TRAPDOOR_DRAFT_MODE` unset, `live` and `cached`. |
