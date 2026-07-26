@@ -306,11 +306,44 @@ test "the walker overrules the model when the hypothesis is wrong" {
 # ==========================================================================
 # PHASE 3 - minimisation, the patch cycle, the freeze, and the blind boundary.
 #
-# One test owns the whole lifecycle. `PatchCandidate.status` is graph state,
-# and each pytest worker seeds its own root, so the lifecycle test is the
-# only test in this file allowed to call run_regression or freeze_proposal -
-# everything else stays read-only and the ordering stops mattering.
+# `PatchCandidate.status` is graph state and each pytest worker seeds its own
+# root, so any test that stages or regresses owns that graph for its own
+# lifecycle. Everything else stays read-only and the ordering stops mattering.
+#
+# Staging now calls a model, so every test that needs candidates on the graph
+# installs its own MockLLM first and then calls stage_repair(). That is the
+# point of the Phase 3 correction: there is no path to a staged candidate that
+# does not go through a draft.
 # ==========================================================================
+
+"""One canned draft, queued three times.
+
+Same MockLLM consumption caveat as `_mock_hypothesis`: queue more outputs than
+calls so a wrapper that dispatches twice cannot empty the list mid-test.
+"""
+def _mock_draft(days: int, clause_id: str, text: str, kind: str) -> list[PatchDraft] {
+    one = PatchDraft(
+        target_clause_id=clause_id,
+        kind=kind,
+        proposed_param_days=days,
+        proposed_text=text,
+        rationale="Only the cap is too short; every (d)(1) condition did its job."
+    );
+    return [one, one, one];
+}
+
+
+"""The draft the demo ships: 540 days on C5, narrow, with the number in the text."""
+def _good_draft -> list[PatchDraft] {
+    return _mock_draft(
+        540, "C5",
+        "Employment authorization automatically extended under paragraph (d)(1) "
+            + "terminates on the earlier of up to 540 days after the expiration date of "
+            + "the Employment Authorization Document, or the date USCIS denies the "
+            + "request for renewal.",
+        "NARROW_PARAM"
+    );
+}
 
 glob EXPECTED_MINIMAL_FACTS: list[str] = [
     "category=c09",
@@ -402,24 +435,105 @@ test "the minimiser refuses to invent a finding where there is no violation" {
 }
 
 
-test "both repairs are staged, typed, and inactive until a regression runs" {
-    patches = list_patch_candidates();
-    assert len(patches) == 2;
-    by_id = {patch.patch_id: patch for patch in patches};
-    assert "BROAD_UNCONDITIONAL_540" in by_id;
-    assert "NARROW_ELIGIBLE_540" in by_id;
+test "nothing is staged until a repair is drafted, and drafting needs a finding" {
+    # The order is a property of the engine, not of the click path.
+    assert list_patch_candidates() == [],
+        "candidates existed before anything was drafted";
+    refused = stage_repair();
+    assert not refused.staged, "staging succeeded with no minimised finding behind it";
+    assert "minimise_finding" in refused.note;
+    assert list_patch_candidates() == [];
 
-    broad = by_id["BROAD_UNCONDITIONAL_540"];
-    narrow = by_id["NARROW_ELIGIBLE_540"];
-    assert broad.bypasses_predecessors;
-    assert not narrow.bypasses_predecessors;
-    assert broad.proposed_param_days == narrow.proposed_param_days == 540;
-    assert broad.target_clause_id == narrow.target_clause_id == "C5";
-    assert narrow.target_citation == "8 CFR 274a.13(d)(3)";
+    # And a regression against an unstaged id refuses rather than inventing one.
+    orphan = run_regression("NARROW_ELIGIBLE_540");
+    assert not orphan.accepted;
+    assert "No staged patch" in orphan.rejected_because;
+    assert orphan.rows == [];
+}
+
+
+test "the staged candidate IS the model's draft, byte for byte" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+
+    _ = minimise_finding("C-001");
+    run = stage_repair();
+    assert run.staged;
+    assert run.origin == "MODEL_DRAFT",
+        f"drafting fell back instead of shipping the model's draft: {run.draft_note}";
+    assert run.finding_id == "F-C-001";
+
+    # Identity, not agreement. The regression reads this node.
+    staged = [p for p in list_patch_candidates() if p.patch_id == run.narrow_patch_id][0];
+    assert staged.origin == "MODEL_DRAFT";
+    assert staged.proposed_param_days == run.draft.proposed_param_days == 540;
+    assert staged.proposed_text == run.draft.proposed_text;
+    assert staged.rationale == run.draft.rationale;
+    assert staged.kind == run.draft.kind == "NARROW_PARAM";
+    assert staged.target_clause_id == run.draft.target_clause_id == "C5";
+    assert staged.status == PatchStatus.STAGED, "a draft must not arrive active";
+    assert staged.finding_id == "F-C-001";
+
+    # The broad candidate is derived from the same draft, by Jac, not drafted.
+    broad = [p for p in list_patch_candidates() if p.patch_id == run.broad_patch_id][0];
+    assert broad.origin == "DERIVED_BROAD";
+    assert broad.derived_from_patch_id == run.narrow_patch_id;
+    assert broad.proposed_param_days == staged.proposed_param_days;
+    assert broad.target_clause_id == staged.target_clause_id;
+    assert broad.bypasses_predecessors and not staged.bypasses_predecessors;
+
+    # Contract ids at the shipped parameter.
+    assert run.narrow_patch_id == "NARROW_ELIGIBLE_540";
+    assert run.broad_patch_id == "BROAD_UNCONDITIONAL_540";
+    assert staged.target_citation == "8 CFR 274a.13(d)(3)";
+
+    # Idempotent: a second call re-drafts nothing and changes nothing.
+    again = stage_repair();
+    assert again.narrow_patch_id == run.narrow_patch_id;
+    assert again.draft.proposed_text == run.draft.proposed_text;
+    assert len(list_patch_candidates()) == 2;
+
+    # And draft_repair reports the same run rather than drafting a second time.
+    shown = draft_repair();
+    assert shown.agrees_with_staged;
+    assert shown.staged_patch_id == run.narrow_patch_id;
+    assert shown.draft.proposed_text == run.draft.proposed_text;
+    assert shown.draft_status == "MODEL";
+}
+
+
+test "a draft the validator refuses never becomes the staged proposal" {
+    # The model asks to waive the earlier conditions and to amend the wrong
+    # rung. Both are refusals: a model may not author the patch that switches
+    # safeguards off, and it may only touch the rung the evidence names.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _mock_draft(
+        540, "C1", "Waive everything for up to 540 days.", "BROAD_UNCONDITIONAL"
+    )});
+
+    _ = minimise_finding("C-001");
+    run = stage_repair();
+
+    assert run.staged, "the cycle must continue on the cached candidate, not stall";
+    assert run.origin == "FALLBACK_CACHED",
+        "a refused draft was staged as if the model had authored it";
+    assert run.draft_status == "FALLBACK_CACHED";
+    assert len(run.validation_errors) >= 2, f"errors: {run.validation_errors}";
+    joined = " ".join(run.validation_errors);
+    assert "C1" in joined and "C5" in joined, f"the wrong-rung refusal is missing: {joined}";
+    assert "BROAD_UNCONDITIONAL" in joined, f"the kind refusal is missing: {joined}";
+
+    # The refused values are nowhere on the graph.
+    staged = [p for p in list_patch_candidates() if p.patch_id == run.narrow_patch_id][0];
+    assert staged.target_clause_id == "C5";
+    assert not staged.bypasses_predecessors;
+    assert staged.origin == "FALLBACK_CACHED";
 }
 
 
 test "the broad repair is rejected, and it names the control that escaped" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
+    assert stage_repair().staged;
+
     # A staged patch opens nothing.
     staged_lock = reveal_answer_key("BROAD_UNCONDITIONAL_540");
     assert not staged_lock.unlocked, "a STAGED patch must not unlock the answer key";
@@ -456,6 +570,10 @@ test "the broad repair is rejected, and it names the control that escaped" {
 
 
 test "the narrow repair is accepted and every one of the seven controls holds" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
+    assert stage_repair().staged;
+
     narrow = run_regression("NARROW_ELIGIBLE_540");
     assert narrow.accepted;
     assert narrow.status == PatchStatus.ACCEPTED;
@@ -475,6 +593,13 @@ test "the narrow repair is accepted and every one of the seven controls holds" {
     changed = [row.case_id for row in narrow.rows if row.changed];
     assert changed == ["C-001"], f"the narrow repair moved more than C-001: {changed}";
 
+    # The flip is a movement, not a destination: DENIED before, ELIGIBLE after.
+    target = [row for row in narrow.rows if row.case_id == "C-001"][0];
+    assert target.expectation == "TARGET_MUST_FLIP";
+    assert target.baseline_verdict == Verdict.DENIED;
+    assert target.patched_verdict == Verdict.ELIGIBLE;
+    assert narrow.target_flipped;
+
     # The law itself never moved. This is the assertion the whole overlay
     # mechanism exists to make true.
     assert narrow.authoritative_param_days == 180;
@@ -488,11 +613,14 @@ test "the narrow repair is accepted and every one of the seven controls holds" {
 
 
 test "the accepted proposal freezes, and only then does the answer key open" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+
     unknown = reveal_answer_key("NO_SUCH_PATCH");
     assert not unknown.unlocked;
     assert unknown.citation == "" and unknown.summary == "";
 
     _ = minimise_finding("C-001");
+    assert stage_repair().staged;
     narrow = run_regression("NARROW_ELIGIBLE_540");
     assert narrow.accepted;
 
@@ -525,9 +653,9 @@ test "the accepted proposal freezes, and only then does the answer key open" {
     assert key.published_on == "2022-05-04";
     assert key.amended_param_days == 540;
     assert key.proposed_param_days == 540;
-    assert key.parameter_match and key.scope_match;
     assert "540" in key.summary;
     assert key.proposal_sha256 == sealed.sha256;
+    assert key.proposal_origin == "MODEL_DRAFT";
 
     # The claim discipline is a test, not a convention.
     assert key.claim_label == "one historical retrodiction";
@@ -539,12 +667,174 @@ test "the accepted proposal freezes, and only then does the answer key open" {
 }
 
 
+test "the answer key grades the temporary (d)(5) mismatch instead of claiming a hit" {
+    # 87 FR 26614 did NOT raise the 180 in (d)(1) or (d)(3). It added a new
+    # temporary (d)(5) that overrode them, kept (d)(1) standing, gated the
+    # increase behind a filing window, and resumed authorization for people
+    # whose extension had already lapsed. Trapdoor proposed a permanent
+    # in-place rewrite of (d)(3). Two of those four line up, and an earlier
+    # version of this engine reported all of it as a scope match.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
+    assert stage_repair().staged;
+    assert run_regression("NARROW_ELIGIBLE_540").accepted;
+    assert freeze_proposal("NARROW_ELIGIBLE_540").frozen;
+
+    key = reveal_answer_key("NARROW_ELIGIBLE_540");
+    assert key.unlocked;
+
+    # What agrees.
+    assert key.parameter_match, "540 vs 540 is a genuine match and must stay one";
+    assert key.eligibility_mechanism_match,
+        "the proposal left (d)(1) in force and so did the rule";
+
+    # What does not, and must not be rounded up.
+    assert not key.codification_match,
+        "DHS added a temporary (d)(5); the proposal rewrites (d)(3) in place";
+    assert not key.temporal_scope_match,
+        "DHS's increase was temporary, filing-window-gated and revived lapsed grants";
+    assert not key.scope_match,
+        "scope_match must be the conjunction, not the eligibility mechanism alone";
+
+    assert key.amended_paragraph == "8 CFR 274a.13(d)(5)";
+    assert key.proposed_paragraph == "8 CFR 274a.13(d)(3)";
+    assert key.amendment_resumes_lapsed;
+    assert "2022-10-26" in key.amendment_filing_window;
+    assert "(d)(5)" in key.summary and "(d)(5)" in key.amendment_mechanism;
+    assert "resumed" in key.summary.lower();
+
+    # Both columns are populated and the headline is honest.
+    assert len(key.matched) == 2, f"matched drifted: {key.matched}";
+    assert len(key.missed) == 2, f"missed drifted: {key.missed}";
+    assert "PARTIAL MATCH" in key.comparison;
+    assert "2 of 4" in key.comparison;
+
+    # And the blinding is described as source-blind, never training-cutoff-blind.
+    assert key.blinding_mode == "SOURCE_BLIND";
+    assert "source-blind" in key.caveat.lower();
+    assert "training" in key.caveat.lower(),
+        "the caveat must say the model's training data is not controlled";
+}
+
+
+test "the freeze is append-only and tampering shuts the answer key" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
+    assert stage_repair().staged;
+    assert run_regression("NARROW_ELIGIBLE_540").accepted;
+
+    sealed = freeze_proposal("NARROW_ELIGIBLE_540");
+    assert sealed.frozen;
+    original = sealed.sha256;
+
+    # Re-freezing identical data returns the existing receipt, unchanged.
+    again = freeze_proposal("NARROW_ELIGIBLE_540");
+    assert again.frozen;
+    assert again.sha256 == original;
+    assert again.canonical_payload == sealed.canonical_payload;
+
+    # Now move the sealed data underneath the seal. The payload covers the
+    # patch's proposed parameter, so this is exactly the edit the freeze
+    # exists to catch.
+    patch = [p for p in staged_patches() if p.patch_id == "NARROW_ELIGIBLE_540"][0];
+    patch.proposed_param_days = 900;
+
+    refused = freeze_proposal("NARROW_ELIGIBLE_540");
+    assert not refused.frozen, "a changed proposal was re-sealed instead of refused";
+    assert "REFUSED" in refused.note;
+    assert original in refused.note, "the refusal must name the digest it is protecting";
+
+    # The stored receipt was not overwritten.
+    stored = get_frozen_proposal("NARROW_ELIGIBLE_540");
+    assert stored.sha256 == original, "the append-only seal was rewritten";
+    assert stored.canonical_payload == sealed.canonical_payload;
+
+    # And reveal recomputes rather than trusting the receipt it holds.
+    key = reveal_answer_key("NARROW_ELIGIBLE_540");
+    assert not key.unlocked, "the answer key opened over a proposal that had moved";
+    assert "INTEGRITY FAILURE" in key.lock_reason;
+    assert key.citation == "" and key.summary == "" and key.comparison == "";
+
+    # Put it back and the key opens again - the check is on the data, not a flag.
+    patch.proposed_param_days = 540;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+}
+
+
+test "minimisation and regression grow the audit trail by exactly nothing" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+
+    # Seed the finding and the candidates first, then measure. Those two steps
+    # are allowed to write - a Finding and two PatchCandidates are the record
+    # of what was proposed. What must not write is evaluation.
+    _ = minimise_finding("C-001");
+    assert stage_repair().staged;
+
+    before = audit_counts();
+    assert before.outcomes >= 0;
+
+    # 19 probe evaluations.
+    _ = minimise_finding("C-001");
+    # 7 controls x 2 traversals x 2 patches = 28 more.
+    _ = run_regression("BROAD_UNCONDITIONAL_540");
+    _ = run_regression("NARROW_ELIGIBLE_540");
+
+    after = audit_counts();
+    assert after.outcomes == before.outcomes,
+        f"47 dry-run evaluations wrote {after.outcomes - before.outcomes} Outcome nodes";
+    assert after.findings == before.findings, "the finding was duplicated rather than reused";
+    assert after.patches == before.patches == 2;
+    assert after.attempts == before.attempts;
+
+    # The control pack is untouched, and so is the law.
+    assert len(list_cases()) == 7;
+    assert get_clause_ladder()[4].param_days == 180;
+
+    # An authoritative evaluation still DOES write - the trail is dry, not dead.
+    _ = evaluate_case("C-001");
+    assert audit_counts().outcomes == before.outcomes + 1,
+        "a real adjudication must still be recorded";
+}
+
+
+test "a repair only counts as fixing the target if the target actually moved" {
+    # C-002 is ELIGIBLE under the pinned rule. Pointing the regression at it
+    # means there is no denial to undo, so no flip may be claimed and nothing
+    # may be accepted - even though the patched verdict lands on ELIGIBLE,
+    # which is what the old check tested for.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
+    assert stage_repair().staged;
+
+    walk = root spawn Regress(patch_id="NARROW_ELIGIBLE_540", target_case_id="C-002");
+    result = walk.reports[0];
+
+    row = [r for r in result.rows if r.case_id == "C-002"][0];
+    assert row.expectation == "TARGET_MUST_FLIP";
+    assert row.baseline_verdict == Verdict.ELIGIBLE;
+    assert row.patched_verdict == Verdict.ELIGIBLE;
+    assert not row.ok, "landing on ELIGIBLE was accepted as a flip";
+    assert not result.target_flipped;
+    assert not result.accepted;
+    assert result.status == PatchStatus.REJECTED;
+    assert "no flip to claim" in row.note;
+
+    # A target that is not in the pack at all is also not a flip.
+    absent = root spawn Regress(patch_id="NARROW_ELIGIBLE_540", target_case_id="C-nope");
+    missing = absent.reports[0];
+    assert not missing.accepted;
+    assert not missing.target_flipped;
+    assert "not in the control pack" in missing.rejected_because;
+}
+
+
 test "no LLM-visible surface carries the answer key" {
     # The blind boundary as an assertion. Every string the model can reach -
     # its three tools, the pinned source, the clause ladder, the case list -
     # is scanned for anything that would tell it what actually happened.
-    leaks = ["87 fr", "26614", "540", "2022-05-04", "temporary final rule",
-             "temporary increase", "automatic extension period of employment"];
+    leaks = ["87 fr", "26614", "540", "2022-05-04", "2022-10-26", "temporary final rule",
+             "temporary increase", "automatic extension period of employment",
+             "(d)(5)", "resumed"];
 
     visible: list[str] = [];
     visible.append(get_source_provenance().body);
@@ -604,23 +894,9 @@ test "a rejected patch can never be frozen and never unlocks the key" {
 }
 
 
-test "typed patch drafting returns a typed amendment and never decides anything" {
-    llm = MockLLM(model_name="mockllm", config={"outputs": [
-        PatchDraft(
-            target_clause_id="C5",
-            kind="NARROW_PARAM",
-            proposed_param_days=540,
-            proposed_text="The automatic extension runs for up to 540 days.",
-            rationale="Only the cap is too short; every (d)(1) condition did its job."
-        ),
-        PatchDraft(
-            target_clause_id="C5",
-            kind="NARROW_PARAM",
-            proposed_param_days=540,
-            proposed_text="The automatic extension runs for up to 540 days.",
-            rationale="Only the cap is too short; every (d)(1) condition did its job."
-        )
-    ]});
+test "typed patch drafting returns a typed amendment and still decides nothing" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
 
     run = draft_repair();
     # Typed object, not prose to be parsed.
@@ -628,14 +904,21 @@ test "typed patch drafting returns a typed amendment and never decides anything"
     assert run.draft.proposed_param_days == 540;
     assert run.agrees_with_staged;
     assert run.staged_patch_id == "NARROW_ELIGIBLE_540";
-    # Insist on the model path here. The cached fallback also returns 540 on
-    # C5, so accepting either status would let a broken byLLM wiring pass this
-    # test forever - the fallback leaves proposed_text empty, and that is the
-    # tell.
+    # Insist on the model path. The cached fallback also returns 540 on C5, so
+    # accepting either status would let broken byLLM wiring pass forever.
     assert run.draft_status == "MODEL", f"drafting fell back: {run.draft_note}";
     assert run.draft.proposed_text != "";
 
-    # And the draft is inert: it created no candidate and moved no status.
-    assert len(list_patch_candidates()) == 2,
-        "drafting staged a third candidate - a model must not be able to do that";
+    # The draft is now load-bearing - it IS the staged candidate - and that is
+    # exactly why the limits on it have to hold. It staged the pair and no
+    # more, it activated nothing, and it did not touch the law.
+    patches = list_patch_candidates();
+    assert len(patches) == 2,
+        "drafting staged something other than the candidate and its derived sibling";
+    for patch in patches {
+        assert patch.status == PatchStatus.STAGED,
+            f"{patch.patch_id} arrived {patch.status} - a model must not be able to do that";
+    }
+    assert get_clause_ladder()[4].param_days == 180,
+        "drafting wrote to the authoritative clause";
 }
