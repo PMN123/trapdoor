@@ -1,0 +1,440 @@
+"""Trapdoor - a blinded retrodiction of 8 CFR 274a.13 as it stood on 2022-01-01.
+
+    The LLM proposes; deterministic Jac walkers decide and explain.
+
+This file is the whole product in one screen: the clause ladder is a graph, the
+evaluator is a walker that walks it, and the verdict is whatever the walker
+found - never what a model said.
+
+# ==========================================================================
+# FROZEN UI CONTRACT v1  -  P1 owns it, P2 codes against it.
+# Frozen 2026-07-26. A change to any name or shape below gets announced out
+# loud before it lands. P2: everything you need is in this block.
+# ==========================================================================
+#
+# Transport: `def:pub` functions, so the client calls them as functions:
+#     `sv import from main { evaluate_case, TraceView }`
+#     `view = await evaluate_case(case_id="C-001");`
+# POST /function/<name> for a raw REST consumer. Returns are typed objects,
+# so the client gets dot access (`view.verdict`), not dict keys.
+#
+#   engine_status()                 -> EngineStatus
+#   get_source_provenance()         -> SourceView
+#   get_clause_ladder()             -> list[ClauseView]     (precedence order)
+#   list_cases()                    -> list[CaseView]       (seed order)
+#   evaluate_case(case_id: str)     -> TraceView
+#   replay_control_pack()           -> list[TraceView]      (seed order)
+#
+# Enum values arrive as plain strings:
+#   Verdict       "ELIGIBLE" | "DENIED" | "NEEDS_REVIEW"
+#   ClauseStatus  "PASS" | "FAIL" | "INDETERMINATE"
+#
+# Panel wiring:
+#   clause ladder    <- get_clause_ladder(), light up TraceView.trace in order,
+#                       paint TraceView.first_failing_clause red
+#   results matrix   <- replay_control_pack(), CaseView.expected_verdict vs
+#                       TraceView.verdict
+#   source banner    <- get_source_provenance()
+#
+# PROVISIONAL (Phase 2, shape frozen so the agent panel is not blocked):
+#   run_probe(goal: str)            -> ProbeRun
+# ==========================================================================
+"""
+
+import os;
+import from engine.clauses { check_clause }
+import from engine.ead_2022 {
+    EAD_SNAPSHOT_DATE, ensure_graph, source_hash
+}
+import from engine.policy {
+    Applicant, CaseBook, Clause, ClauseCheck, ClauseStatus, Contains, Guards,
+    Holds, Invariant, Outcome, Policy, Precedes, Produced, Source, Sourced,
+    Verdict
+}
+
+# --------------------------------------------------------------------------
+# The frozen wire shapes.
+# --------------------------------------------------------------------------
+
+obj EngineStatus {
+    has policy_citation: str;
+    has snapshot_date: str;
+    has clause_count: int;
+    has case_count: int;
+    has invariant_count: int;
+    has source_sha256: str;
+    has llm_backend: str;
+}
+
+obj SourceView {
+    has citation: str;
+    has snapshot_date: str;
+    has source_url: str;
+    has body: str;
+    has ingest_mode: str;
+    has stripped_elements: list[str];
+    has stripped_count: int;
+    has provenance_note: str;
+    has body_sha256: str;
+}
+
+obj ClauseView {
+    has clause_id: str;
+    has citation: str;
+    has heading: str;
+    has precedence: int;
+    has text: str;
+    has param_days: int;
+}
+
+obj CaseView {
+    has case_id: str;
+    has label: str;
+    has control_kind: str;
+    has expected_verdict: Verdict;
+    has category: str;
+    has renewal_category: str;
+    has ead_expires_on: str;
+    has renewal_filed_on: str;
+    has as_of: str;
+    has renewal_pending: bool;
+    has renewal_denied: bool;
+    has continuing_eligibility: str;
+    has notes: str;
+}
+
+obj StepView {
+    has clause_id: str;
+    has citation: str;
+    has heading: str;
+    has status: ClauseStatus;
+    has reason: str;
+}
+
+obj TraceView {
+    has case_id: str;
+    has case_label: str;
+    has policy_version: str;
+    has verdict: Verdict;
+    has trace: list[str];
+    has first_failing_clause: str;
+    has reason: str;
+    has steps: list[StepView];
+    has outcome_id: str;
+    has evaluated_as_of: str;
+}
+
+glob EAD_CITATION_SHORT: str = "8 CFR 274a.13(d)";
+
+# ==========================================================================
+# The evaluator.
+#
+# `Evaluate` is the authority on eligibility, and it is a walker: it lands on
+# root, finds the case, hops to the pinned Policy, then walks the clause chain
+# one `Precedes` edge at a time. It stops at the first clause that fails, so
+# the trace it reports IS the explanation - there is no separate narrator that
+# could disagree with the decision.
+#
+# Determinism comes from the graph, not from care: `Contains` and `Precedes`
+# edges are read in edge-creation order, and every date is data on the
+# applicant. Same case in, same verdict and same ordered trace out, forever.
+# ==========================================================================
+
+walker Evaluate {
+    has case_id: str;
+    has policy_version: str = EAD_SNAPSHOT_DATE;
+    has reports: list[Outcome] = [];
+
+    has applicant: Applicant | None = None;
+    has steps: list[ClauseCheck] = [];
+    has trace: list[str] = [];
+    has verdict: Verdict = Verdict.ELIGIBLE;
+    has first_failing_clause: str = "";
+    has reason: str = "";
+
+    can locate_case with Root entry {
+        for book in [here --> [?:CaseBook]] {
+            for candidate in [book ->:Holds:-> [?:Applicant]] {
+                if candidate.case_id == self.case_id {
+                    self.applicant = candidate;
+                }
+            }
+        }
+        if self.applicant is None {
+            self.verdict = Verdict.NEEDS_REVIEW;
+            self.reason = f"No applicant is filed under case id '{self.case_id}'.";
+        } else {
+            for policy in [here --> [?:Policy]] {
+                if policy.version == self.policy_version {
+                    visit policy;
+                }
+            }
+        }
+    }
+
+    can enter_policy with Policy entry {
+        for clause in [here ->:Contains:-> [?:Clause]] {
+            if clause.precedence == 1 {
+                visit clause;
+            }
+        }
+    }
+
+    can test_clause with Clause entry {
+        subject = self.applicant;
+        if subject is None {
+            skip;
+        }
+        check = check_clause(here, subject);
+        self.trace.append(here.clause_id);
+        self.steps.append(check);
+
+        if check.status == ClauseStatus.PASS {
+            visit [here ->:Precedes:->];
+        } else {
+            self.first_failing_clause = here.clause_id;
+            self.reason = check.reason;
+            if check.status == ClauseStatus.INDETERMINATE {
+                self.verdict = Verdict.NEEDS_REVIEW;
+            } else {
+                self.verdict = here.fail_verdict;
+            }
+        }
+    }
+
+    can settle with Root exit {
+        subject = self.applicant;
+        if self.first_failing_clause == "" and subject is not None {
+            self.reason = f"All {len(self.trace)} clauses of {EAD_CITATION_SHORT} are "
+                + f"satisfied as of {subject.as_of}.";
+        }
+        report self._persist();
+    }
+
+    def _persist -> Outcome {
+        subject = self.applicant;
+        seq = 1;
+        stamp = "";
+        if subject is not None {
+            seq = len([subject ->:Produced:-> [?:Outcome]]) + 1;
+            stamp = subject.as_of;
+        }
+        outcome = Outcome(
+            outcome_id=f"{self.case_id}@{self.policy_version}#{seq}",
+            case_id=self.case_id,
+            policy_version=self.policy_version,
+            verdict=self.verdict,
+            trace=[step for step in self.trace],
+            first_failing_clause=self.first_failing_clause,
+            reason=self.reason,
+            evaluated_as_of=stamp
+        );
+        if subject is not None {
+            subject +>:Produced:+> outcome;
+        } else {
+            root ++> outcome;
+        }
+        return outcome;
+    }
+}
+
+# --------------------------------------------------------------------------
+# Graph readers used by the endpoints.
+# --------------------------------------------------------------------------
+
+"""Clauses of the pinned policy in precedence order (edge-creation order)."""
+def _ordered_clauses -> list[Clause] {
+    return [ensure_graph() ->:Contains:-> [?:Clause]];
+}
+
+
+"""Seeded applicants in seed order."""
+def _seeded_cases -> list[Applicant] {
+    _ = ensure_graph();
+    cases: list[Applicant] = [];
+    for book in [root --> [?:CaseBook]] {
+        for applicant in [book ->:Holds:-> [?:Applicant]] {
+            cases.append(applicant);
+        }
+    }
+    return cases;
+}
+
+
+"""Join each deterministic clause check back to its clause for display."""
+def _step_views(checks: list[ClauseCheck]) -> list[StepView] {
+    ladder = _ordered_clauses();
+    views: list[StepView] = [];
+    for check in checks {
+        for clause in ladder {
+            if clause.clause_id == check.clause_id {
+                views.append(StepView(
+                    clause_id=clause.clause_id,
+                    citation=clause.citation,
+                    heading=clause.heading,
+                    status=check.status,
+                    reason=check.reason
+                ));
+            }
+        }
+    }
+    return views;
+}
+
+
+"""Run one case through the Evaluate walker and shape the result for the UI."""
+def _run_case(applicant: Applicant) -> TraceView {
+    walk = root spawn Evaluate(case_id=applicant.case_id);
+    outcome = walk.reports[0];
+    return TraceView(
+        case_id=outcome.case_id,
+        case_label=applicant.label,
+        policy_version=outcome.policy_version,
+        verdict=outcome.verdict,
+        trace=[step for step in outcome.trace],
+        first_failing_clause=outcome.first_failing_clause,
+        reason=outcome.reason,
+        steps=_step_views(walk.steps),
+        outcome_id=outcome.outcome_id,
+        evaluated_as_of=outcome.evaluated_as_of
+    );
+}
+
+# --------------------------------------------------------------------------
+# Public API - the frozen contract at the top of this file.
+# --------------------------------------------------------------------------
+
+def:pub engine_status -> EngineStatus {
+    policy = ensure_graph();
+    return EngineStatus(
+        policy_citation=policy.citation,
+        snapshot_date=policy.version,
+        clause_count=len([policy ->:Contains:-> [?:Clause]]),
+        case_count=len(_seeded_cases()),
+        invariant_count=len([policy ->:Guards:-> [?:Invariant]]),
+        source_sha256=source_hash(),
+        llm_backend=os.getenv("LLM_MODEL", "ollama_chat/qwen3.6")
+    );
+}
+
+
+def:pub get_source_provenance -> SourceView {
+    policy = ensure_graph();
+    found = [policy ->:Sourced:-> [?:Source]];
+    src = found[0];
+    return SourceView(
+        citation=src.citation,
+        snapshot_date=src.snapshot_date,
+        source_url=src.source_url,
+        body=src.body,
+        ingest_mode=src.ingest_mode,
+        stripped_elements=[tag for tag in src.stripped_elements],
+        stripped_count=src.stripped_count,
+        provenance_note=src.provenance_note,
+        body_sha256=src.body_sha256
+    );
+}
+
+
+def:pub get_clause_ladder -> list[ClauseView] {
+    views: list[ClauseView] = [];
+    for clause in _ordered_clauses() {
+        views.append(ClauseView(
+            clause_id=clause.clause_id,
+            citation=clause.citation,
+            heading=clause.heading,
+            precedence=clause.precedence,
+            text=clause.text,
+            param_days=clause.param_days
+        ));
+    }
+    return views;
+}
+
+
+def:pub list_cases -> list[CaseView] {
+    views: list[CaseView] = [];
+    for applicant in _seeded_cases() {
+        views.append(CaseView(
+            case_id=applicant.case_id,
+            label=applicant.label,
+            control_kind=applicant.control_kind,
+            expected_verdict=applicant.expected_verdict,
+            category=applicant.category,
+            renewal_category=applicant.renewal_category,
+            ead_expires_on=applicant.ead_expires_on,
+            renewal_filed_on=applicant.renewal_filed_on,
+            as_of=applicant.as_of,
+            renewal_pending=applicant.renewal_pending,
+            renewal_denied=applicant.renewal_denied,
+            continuing_eligibility=applicant.continuing_eligibility,
+            notes=applicant.notes
+        ));
+    }
+    return views;
+}
+
+
+def:pub evaluate_case(case_id: str) -> TraceView {
+    for applicant in _seeded_cases() {
+        if applicant.case_id == case_id {
+            return _run_case(applicant);
+        }
+    }
+    return TraceView(
+        case_id=case_id,
+        case_label="unknown case",
+        policy_version=EAD_SNAPSHOT_DATE,
+        verdict=Verdict.NEEDS_REVIEW,
+        trace=[],
+        first_failing_clause="",
+        reason=f"No applicant is filed under case id '{case_id}'.",
+        steps=[],
+        outcome_id="",
+        evaluated_as_of=""
+    );
+}
+
+
+def:pub replay_control_pack -> list[TraceView] {
+    views: list[TraceView] = [];
+    for applicant in _seeded_cases() {
+        views.append(_run_case(applicant));
+    }
+    return views;
+}
+
+# --------------------------------------------------------------------------
+# P2 mounts the client here at integration:
+#     cl {
+#         import from .frontend { app as ClientApp }
+#         def:pub app -> JsxElement { return <ClientApp/>; }
+#     }
+# Left out until frontend.cl.jac exists so `jac check` stays green for both
+# tracks. Flipping `kind = "web-app"` in jac.toml lands in the same commit.
+# --------------------------------------------------------------------------
+
+with entry {
+    _ = ensure_graph();
+}
+
+with entry:__main__ {
+    status = engine_status();
+    print(f"Trapdoor engine  |  {status.policy_citation}  @  T = {status.snapshot_date}");
+    print(f"  clauses={status.clause_count}  cases={status.case_count}  "
+        + f"invariants={status.invariant_count}");
+    print(f"  source sha256 = {status.source_sha256}");
+    print("");
+    cases = list_cases();
+    traces = replay_control_pack();
+    for i in range(len(traces)) {
+        view = traces[i];
+        expected = cases[i].expected_verdict;
+        marker = "PASS" if view.verdict == expected else "FAIL";
+        joined = " -> ".join(view.trace);
+        failed = view.first_failing_clause if view.first_failing_clause != "" else "-";
+        print(f"[{marker}] {view.case_id}  {view.verdict}");
+        print(f"         trace: {joined}   first failing clause: {failed}");
+        print(f"         {view.reason}");
+    }
+}
