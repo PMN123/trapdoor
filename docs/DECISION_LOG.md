@@ -6,6 +6,26 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D24. JacHammer is a bounded deployment mirror
+
+**Trigger.** The user confirmed sponsor Pro access for JacHammer and asked to include it in the
+hosting plan. The earlier track notes left the platform path unresolved because the rubric and
+track-page wording conflict.
+
+**Decision.** After the mounted integration, tests, real-browser flow, and visual gate pass, deploy
+the exact tested pushed SHA through `jachammer.ai`. This is a deployment mirror, not a feature:
+add no endpoint, dependency, platform adapter, or contract change. Redeem the sponsor code only in
+the user's account and keep it out of Git and logs.
+
+**Kill rule.** Cap the attempt at 20 minutes and one redeploy. The hosted run must preserve visible
+model/fallback disclosure, the full nine-stage path, and three dirty-state resets. If it does not,
+record the demo locally with `jac start app.jac` and do not claim tool usage.
+
+Full gate: `docs/strategy/JACHAMMER_DEPLOYMENT_PLAN.md`. Build receipt: R012 in
+`docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
 ### D23. Prefer a working demo over internal completeness
 
 **Trigger.** With P2's pre-integration CSS complete and P1's mounted integration still in progress,

@@ -52,22 +52,23 @@ Built by a two-person team at JacHacks SF, 26 July 2026.
 8. [`docs/strategy/AGENT_PLAYBOOK.md`](docs/strategy/AGENT_PLAYBOOK.md) — build phases with literal prompts and acceptance tests
 9. [`docs/strategy/BUILD_DAY_PLAN.md`](docs/strategy/BUILD_DAY_PLAN.md) — the clock, checkpoints, cut order
 10. [`docs/product/ARCHITECTURE.md`](docs/product/ARCHITECTURE.md) — graph model, walkers, trust boundary
+11. [`docs/strategy/JACHAMMER_DEPLOYMENT_PLAN.md`](docs/strategy/JACHAMMER_DEPLOYMENT_PLAN.md) — bounded hosted deployment and local fallback
 
 **Presenting it**
 
-11. [`docs/strategy/RUBRIC.md`](docs/strategy/RUBRIC.md) — **the official rubric, the self-scorecard, and the gaps.** Supersedes every scoring assumption in this repo. Read before the other two.
-12. [`docs/strategy/TRACK_DECISION.md`](docs/strategy/TRACK_DECISION.md) — **which track and why.** Agentic AI by default, confirmed at 5:00 PM
-12. [`docs/strategy/DEMO_AND_PITCH.md`](docs/strategy/DEMO_AND_PITCH.md) — click path, scripts, Q&A, failure choreography
-13. [`docs/strategy/DEVPOST_DRAFT.md`](docs/strategy/DEVPOST_DRAFT.md) — submission copy
-14. [`docs/strategy/JUDGE_QA.md`](docs/strategy/JUDGE_QA.md) — anticipated questions
+12. [`docs/strategy/RUBRIC.md`](docs/strategy/RUBRIC.md) — **the official rubric, the self-scorecard, and the gaps.** Supersedes every scoring assumption in this repo. Read before the other two.
+13. [`docs/strategy/TRACK_DECISION.md`](docs/strategy/TRACK_DECISION.md) — **which track and why.** Agentic AI by default, confirmed at 5:00 PM
+14. [`docs/strategy/DEMO_AND_PITCH.md`](docs/strategy/DEMO_AND_PITCH.md) — click path, scripts, Q&A, failure choreography
+15. [`docs/strategy/DEVPOST_DRAFT.md`](docs/strategy/DEVPOST_DRAFT.md) — submission copy
+16. [`docs/strategy/JUDGE_QA.md`](docs/strategy/JUDGE_QA.md) — anticipated questions
 
 **History and research**
 
-13. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — every material decision, why, and the evidence
-14. [`docs/BUILD_LOG_2026-07-26.md`](docs/BUILD_LOG_2026-07-26.md) — build-day prompts, discussions, commits, validation, and handoffs
-15. [`docs/CHANGELOG_2026-07-25.md`](docs/CHANGELOG_2026-07-25.md) — what changed in the 25 July revision
-16. [`docs/research/`](docs/research/) — rules, rubric, past winners, competitive landscape
-17. [`docs/product/RISK_REGISTER.md`](docs/product/RISK_REGISTER.md) · [`ALTERNATIVES.md`](docs/product/ALTERNATIVES.md)
+17. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — every material decision, why, and the evidence
+18. [`docs/BUILD_LOG_2026-07-26.md`](docs/BUILD_LOG_2026-07-26.md) — build-day prompts, discussions, commits, validation, and handoffs
+19. [`docs/CHANGELOG_2026-07-25.md`](docs/CHANGELOG_2026-07-25.md) — what changed in the 25 July revision
+20. [`docs/research/`](docs/research/) — rules, rubric, past winners, competitive landscape
+21. [`docs/product/RISK_REGISTER.md`](docs/product/RISK_REGISTER.md) · [`ALTERNATIVES.md`](docs/product/ALTERNATIVES.md)
 
 ---
 

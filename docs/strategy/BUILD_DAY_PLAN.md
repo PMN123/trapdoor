@@ -105,6 +105,14 @@ This is a readability, consistency, accessibility, and anti-slop check, not a ne
 TasteSkill's landing-page hero, imagery, dependency, and animation prescriptions do not apply to
 the four-panel product UI. The existing Jac/native-CSS stack and frozen contract remain fixed.
 
+### Bounded JacHammer deployment gate
+
+After the mounted integration, test, browser, and taste gates pass, make one 20-minute deployment
+attempt using [`JACHAMMER_DEPLOYMENT_PLAN.md`](JACHAMMER_DEPLOYMENT_PLAN.md). Deploy the exact tested
+pushed SHA through `jachammer.ai`; add no hosting feature, dependency, or contract change. If the
+hosted app or its reset path is not stable after one redeploy, stop and record the demo locally with
+`jac start app.jac`.
+
 ---
 
 ## Checkpoint cuts
@@ -150,8 +158,8 @@ regression, the fictional-data disclosure, the reset, the video, the submission.
       out of date; the multi-track block in `IDEA.md` → Tracks is now dead, not conditional.
 - [ ] **Special awards: Best Use of Jac** ($400) and **AI for Defense** ($500). Both genuine — see
       `DEVPOST_DRAFT.md` → Intended tracks for the exact framing.
-- [ ] **Best JacHammer** ($400) — select **only** if the project was actually built with
-      jachammer.ai. It is a tool-usage award, not the deep-Jac award. Default: skip.
+- [ ] **Best JacHammer** ($400) — make the bounded JacHammer deployment attempt after the core gate;
+      select the tool-usage award only if the public URL works at the recorded tested SHA.
 - [ ] **Both members on the Devpost team**, both registered on Luma, both checked in
 - [ ] Commits from **both** people timestamped inside 10:45 AM–7:15 PM
 
