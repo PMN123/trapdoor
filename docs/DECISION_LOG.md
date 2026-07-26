@@ -6,6 +6,34 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D20. Hold Phase 4: deterministic Phase 3 passes, but the integrity and client gates do not
+
+**Evidence.** P1's deterministic path passes 28 tests and repeats the expected minimisation,
+broad-reject, narrow-accept, freeze, and reveal sequence. P2's ingester passes 5 tests, and the
+P1/P2 merge is conflict-free. The production client build nevertheless has no exported `app`;
+fixtures carry stale provenance/hash values and preload the answer key. More importantly, the
+accepted repair is currently pre-staged rather than derived from the byLLM draft, internal overlay
+runs pollute the audit graph, and a frozen receipt can be overwritten.
+
+Primary-source review of 87 FR 26614 also narrows the result: DHS added a **temporary**
+`8 CFR 274a.13(d)(5)` with a filing window and resumption rule. The current permanent C5/`(d)(3)`
+overlay matches the 540-day parameter and preserves `(d)(1)` eligibility, but it is not an exact
+codification or temporal-scope match.
+
+**Decision.** Phase 3 is not accepted as a whole, Phase 4 stays closed, and the Firecrawl spike does
+not start. P1 first makes the actual typed draft enter the staged deterministic regression, removes
+dry-run outcomes from the audit graph, makes freeze/reveal tamper-evident, and grades the official
+answer key honestly. P2 then consumes the announced contract through live typed endpoints, removes
+preloaded answer material, lands a production client mount with P1, and proves the flow in a browser.
+
+**Claim discipline.** Until a pre-answer model checkpoint is proven, call the experiment
+**source-blind**, not training-cutoff-blind. Until codification and the temporary window are graded,
+call the result a partial mechanism/parameter match, not “the agency made the same repair.”
+
+Full findings, commands, and both verbatim follow-up prompts: `docs/BUILD_LOG_2026-07-26.md` R005.
+
+---
+
 ### D19. Firecrawl is a gated post-freeze answer-key witness, not a new ingester
 
 **Trigger.** Organizers announced a late Best Use of Firecrawl subtrack, judged on centrality,
