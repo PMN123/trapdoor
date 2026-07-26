@@ -1,17 +1,17 @@
 @scope (.repair-panel) {
 /* MINIMISED has to be visible from across the room, not just a state change in
-   the data: the panel takes an accent border and a lit backdrop, and the
-   minimal-facts card animates in. */
+   the data: the panel takes an accent border and a doubled inner ring. No outer
+   glow - the ring is the signal and it survives a screenshot. */
 :scope.minimising {
   background: #141026;
   border-color: #8b6cbb;
-  box-shadow: inset 0 0 0 1px #8b6cbb, 0 0 26px rgba(139, 108, 187, 0.35);
+  box-shadow: inset 0 0 0 2px #8b6cbb;
 }
 
 :scope.minimising .panel-heading h2::after {
   color: #d3bcff;
-  content: " · MINIMISING";
-  font-size: 16px;
+  content: " MINIMISING";
+  font-size: 18px;
   letter-spacing: 0.1em;
 }
 
@@ -19,7 +19,7 @@
   align-items: center;
   background: #0f1720;
   border: 1px solid #33414e;
-  border-radius: 10px;
+  border-radius: 6px;
   display: grid;
   gap: 10px;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -28,7 +28,7 @@
 
 .param small {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.07em;
 }
@@ -66,17 +66,14 @@
 .repair-card {
   border: 1px solid #33414e;
   border-left-width: 6px;
-  border-radius: 9px;
+  border-radius: 6px;
   padding: 8px 12px;
-}
-
-.repair-card.muted {
-  opacity: 0.55;
 }
 
 .repair-card.minimal {
   animation: minimal-in 260ms ease-out;
   border-left-color: #8b6cbb;
+  border-left-style: solid;
 }
 
 @keyframes minimal-in {
@@ -84,12 +81,32 @@
   to { opacity: 1; transform: none; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .repair-card.minimal {
+    animation: none;
+  }
+}
+
+/* Broad is the repair that breaks controls - doubled edge, same as every other
+   rejection in the UI. */
 .repair-card.broad {
   border-left-color: #ff6b5e;
+  border-left-style: double;
 }
 
 .repair-card.narrow {
   border-left-color: #45a87a;
+  border-left-style: solid;
+}
+
+/* Not run yet. Dotted is the not-run edge, and it has to outrank the outcome
+   edges above - a card that has never run must not wear a verdict. Kept last
+   deliberately: same specificity, later wins. 0.55 opacity took the body copy
+   below readable contrast, so the state is carried by the edge instead. */
+.repair-card.muted {
+  border-left-color: #55646f;
+  border-left-style: dotted;
+  opacity: 0.75;
 }
 
 .repair-title {
@@ -104,9 +121,10 @@
   line-height: 1.2;
 }
 
+/* ACCEPTED / REJECTED / PENDING / NOT RUN - the card's verdict. */
 .repair-title span {
   border-radius: 999px;
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 1000;
   letter-spacing: 0.05em;
   padding: 2px 10px;
@@ -115,7 +133,7 @@
 
 .broad .repair-title span {
   background: #2a1114;
-  border: 1px solid #8d3b42;
+  border: 3px double #d0666f;
   color: #ff9a8b;
 }
 
@@ -174,13 +192,13 @@
 .hash-area {
   background: #0f1720;
   border: 1px solid #33414e;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 7px 11px;
 }
 
 .hash-area > span {
   color: #7f93a3;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.1em;
 }
@@ -202,8 +220,12 @@
 .payload summary {
   color: #a9bccb;
   cursor: pointer;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
+}
+
+.payload summary:hover {
+  color: #dceaf3;
 }
 
 .payload pre {
@@ -222,20 +244,22 @@
 }
 
 .answer-key {
-  border-radius: 9px;
+  border-radius: 6px;
   padding: 8px 12px;
 }
 
+/* Locked / pending / revealed is a verdict on whether the demo has earned the
+   answer yet, so it sits at verdict size with a dotted-dashed-solid edge. */
 .answer-key > span {
   display: block;
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 1000;
   letter-spacing: 0.06em;
 }
 
 .answer-key.locked {
   background: #10161d;
-  border: 1px dashed #55646f;
+  border: 1px dotted #55646f;
 }
 
 .answer-key.locked > span {
@@ -244,7 +268,7 @@
 
 .answer-key.pending {
   background: #241c0c;
-  border: 1px solid #c39534;
+  border: 1px dashed #c39534;
 }
 
 .answer-key.pending > span {
@@ -276,7 +300,7 @@
   color: #dceaf3;
   display: flex;
   flex-direction: column;
-  font-size: 17px;
+  font-size: 18px;
   gap: 2px;
   margin: 6px 0 0;
   padding-left: 22px;

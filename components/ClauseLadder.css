@@ -30,7 +30,7 @@
   align-items: center;
   border: 1px solid #35424f;
   border-left-width: 6px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: grid;
   gap: 10px;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -58,11 +58,12 @@
 .rung-copy small {
   color: #9fb1bf;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font-size: 14px;
 }
 
+/* PASS / FAIL / UNVISITED is the rung's verdict, so it takes verdict size. */
 .rung-status {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 1000;
   letter-spacing: 0.08em;
 }
@@ -72,17 +73,20 @@
   border: 1px solid #a4802f;
   border-radius: 6px;
   color: #ffd479;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
   grid-column: 2 / -1;
   justify-self: start;
   padding: 1px 8px;
 }
 
+/* The left edge carries the state as a shape, not just a hue: solid held,
+   double failed, dotted never reached. Legend lives in frontend.css. */
 .rung-pass {
   background: #0d2018;
   border-color: #2f5f49;
   border-left-color: #45a87a;
+  border-left-style: solid;
 }
 
 .rung-pass .rung-status {
@@ -93,6 +97,7 @@
   background: #2a1114;
   border-color: #8d3b42;
   border-left-color: #ff6b5e;
+  border-left-style: double;
 }
 
 .rung-fail .rung-status {
@@ -104,6 +109,7 @@
 .rung-neutral {
   background: #10161d;
   border-left-color: #3f4c58;
+  border-left-style: dotted;
 }
 
 .rung-neutral .rung-status {

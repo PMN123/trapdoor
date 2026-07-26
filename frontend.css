@@ -17,14 +17,25 @@ kbd {
   font: inherit;
 }
 
+/* Type scale. Four steps, no others:
+     --fs-label     metadata - eyebrows, legends, column heads, unit suffixes
+     --fs-body      prose a viewer reads at their own pace
+     --fs-evidence  decisive evidence - anything a judge must read to follow
+     --fs-verdict   verdicts - PASS/FAIL, ELIGIBLE/DENIED, ACCEPTED/REJECTED
+
+   State legend. Colour is never the only carrier: every state also has a
+   border-style, and the literal word is always in the markup.
+     solid   pass / accepted / confirmed / model
+     double  fail / denied / rejected / refuted / fallback
+     dashed  review / pending / loading
+     dotted  locked / unvisited / not run */
 @scope (.trapdoor-demo) {
 :scope {
-  /* Essential evidence never renders below --fs-evidence. Anything smaller is
-     chrome - eyebrows, legends, unit suffixes - and carries no fact a judge
-     has to read from across a room. */
   --fs-evidence: 18px;
-  --fs-evidence-lg: 22px;
-  --fs-label: 12px;
+  --fs-verdict: 22px;
+  --fs-body: 16px;
+  --fs-label: 14px;
+  --focus: #7fd4ff;
   --ink: #f2f7fb;
   --ink-dim: #b9c8d4;
   --pass: #6ee7a8;
@@ -33,12 +44,17 @@ kbd {
   --pending: #ffc46b;
 }
 
+/* Every interactive element in the demo shows the same ring, so a keyboard
+   viewer never has to hunt for where focus went. */
+:where(button, summary, a, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 /* Locks the demo to one screen at 1440x900: the grid takes the remaining
    height and each panel scrolls internally rather than pushing the page. */
 .demo-shell {
-  background:
-    radial-gradient(circle at 14% 0%, #14283a 0, transparent 29%),
-    #05080d;
+  background: #05080d;
   box-sizing: border-box;
   color: var(--ink);
   display: flex;
@@ -70,7 +86,7 @@ kbd {
 .boot-error {
   background: #2a1113;
   border: 2px solid #b4525a;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: var(--fs-evidence);
   max-width: 760px;
   padding: 18px 22px;
@@ -80,7 +96,7 @@ kbd {
   color: var(--fail);
   display: block;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 15px;
+  font-size: var(--fs-body);
   margin: 10px 0;
   overflow-wrap: anywhere;
 }
@@ -152,12 +168,23 @@ kbd {
 }
 
 .controls button {
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
   font-size: var(--fs-evidence);
   font-weight: 900;
   min-height: 50px;
   padding: 0 18px;
+}
+
+.controls button:hover:not(:disabled) {
+  border-color: var(--focus);
+}
+
+/* Pressed reads as pressed without motion: the border thickens inward and the
+   surface darkens, so the change survives a screenshot. */
+.controls button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--focus);
+  filter: brightness(0.88);
 }
 
 .reset-button {
@@ -166,10 +193,19 @@ kbd {
   color: #e6eef4;
 }
 
+/* The keycap is the keyboard affordance - it lights up with the button so the
+   R shortcut is discoverable from the focus ring alone. */
+.reset-button:focus-visible .keycap,
+.reset-button:hover .keycap {
+  background: #12303f;
+  border-color: var(--focus);
+  color: #d3f0ff;
+}
+
 .reset-button .keycap {
   background: #33434f;
   border: 1px solid #748695;
-  border-radius: 4px;
+  border-radius: 6px;
   margin-left: 6px;
   padding: 2px 7px;
 }
@@ -185,16 +221,20 @@ kbd {
   min-width: 230px;
 }
 
+/* Opacity alone is not a disabled state - it reads as "dim" and fails contrast.
+   The dashed edge and the flat surface say unavailable without colour. */
 .advance-button:disabled {
-  cursor: default;
-  opacity: 0.6;
+  background: #1a232c;
+  border: 2px dashed #5b6c7a;
+  color: #a9bccb;
+  cursor: not-allowed;
 }
 
 .source-banner {
   align-items: center;
   background: #0b2634;
   border: 1px solid #3c8098;
-  border-radius: 10px;
+  border-radius: 12px;
   display: grid;
   flex: 0 0 auto;
   gap: 4px 18px;
@@ -225,7 +265,7 @@ kbd {
 
 .banner-note {
   color: #cfe6f2;
-  font-size: 14px;
+  font-size: var(--fs-body);
   grid-column: 1 / -1;
   line-height: 1.35;
   margin: 2px 0 0;
@@ -236,7 +276,7 @@ kbd {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 800;
   gap: 6px 20px;
 }
@@ -267,15 +307,19 @@ kbd {
 .stage-step .step-number {
   border-radius: 50%;
   display: grid;
-  flex: 0 0 18px;
-  height: 18px;
+  flex: 0 0 21px;
+  height: 21px;
   place-items: center;
 }
 
+/* Three track states, three border treatments: the stage a viewer is on is
+   readable in greyscale and in a still frame. */
 .current {
   background: #21334a;
   border-color: #7fc6f0;
+  border-width: 2px;
   color: #eaf8ff;
+  padding: 3px 5px;
 }
 
 .current .step-number {
@@ -286,12 +330,17 @@ kbd {
 .complete {
   background: #10271e;
   border-color: #3b7f64;
+  border-style: solid;
   color: #9ad9bd;
 }
 
 .complete .step-number {
   background: #45a87a;
   color: #f3fff9;
+}
+
+.upcoming {
+  border-style: dotted;
 }
 
 .upcoming .step-number {
