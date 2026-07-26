@@ -123,6 +123,11 @@ node Finding {
 
     `minimal_facts` is 1-minimal: every fact still in it is load-bearing, and
     `minimality_checks` records what deleting each one does to the violation.
+
+    `first_failing_clause` is the rung the violation actually died on. It is
+    the gate on drafting: a proposed repair may only amend the clause the
+    counterexample proves is broken, so this field is what the deterministic
+    validator checks a model's draft against.
     """
     has finding_id: str;
     has case_id: str;
@@ -135,6 +140,7 @@ node Finding {
     has minimality_checks: list[str] = [];
     has one_minimal: bool = False;
     has evaluations: int = 0;
+    has first_failing_clause: str = "";
 }
 
 node PatchCandidate {
@@ -145,6 +151,24 @@ node PatchCandidate {
     standing, a broad one waives them. Making that a field rather than a
     special case inside the evaluator is why the regression can *name* what
     escaped instead of just failing.
+
+    `origin` records where the proposal came from and is covered by the freeze
+    digest, so a run in which the model stalled can never be presented as a
+    model-drafted retrodiction:
+
+      MODEL_DRAFT   the typed byLLM draft, after the deterministic validator
+                    accepted it. This is the candidate that gets regressed.
+      DERIVED_BROAD the deliberately overbroad negative control, built by Jac
+                    from the same draft - same target, same parameter, every
+                    earlier condition waived.
+      FALLBACK_CACHED  the hand-written candidate used only when drafting
+                    stalled or failed validation. Hand-chosen, not derived.
+
+    The three temporal fields describe what the proposal actually does in time.
+    They are structural facts about the candidate, not commentary, and the
+    answer-key comparison grades them rather than asserting a verdict: a plain
+    parameter change is permanent, carries no filing window, and revives
+    nobody whose authorization already lapsed.
     """
     has patch_id: str;
     has target_clause_id: str;
@@ -155,15 +179,31 @@ node PatchCandidate {
     has status: PatchStatus = PatchStatus.STAGED;
     has rejected_because: str = "";
     has bypasses_predecessors: bool = False;
+    has origin: str = "FALLBACK_CACHED";
+    has finding_id: str = "";
+    has derived_from_patch_id: str = "";
+    has is_temporary: bool = False;
+    has filing_window: str = "";
+    has resumes_lapsed_authorizations: bool = False;
 }
 
 node FrozenProposal {
     """An accepted proposal, sealed before the answer key may be opened.
 
     `sha256` is taken over `canonical_payload`, which is built from the
-    finding, the target clause, the patch kind, the proposed text and the
-    proposed parameter - so the hash moves if any of those move. Freezing is
-    what earns the right to look at what actually happened.
+    finding, the target clause, the patch kind, the proposed text, the
+    proposed parameter and the proposal's origin - so the hash moves if any of
+    those move. Freezing is what earns the right to look at what actually
+    happened.
+
+    **APPEND-ONLY. Nothing in this repository writes to a FrozenProposal after
+    it is created.** A seal that could be rewritten is not a seal: re-freezing
+    the identical payload hands back the existing receipt untouched, and
+    re-freezing changed data is refused with both digests named rather than
+    silently overwritten. `reveal_answer_key` recomputes the payload from the
+    live graph and compares it to `sha256` before it opens anything, so
+    editing the finding or the patch after the freeze shuts the key rather
+    than quietly re-sealing.
     """
     has proposal_id: str;
     has patch_id: str;
@@ -222,6 +262,29 @@ obj PatchOverlay {
     has target_precedence: int = 0;
     has param_days: int = -1;
     has bypasses_predecessors: bool = False;
+}
+
+obj ProposalFacts {
+    """What a frozen proposal actually does, in the shape the grader compares.
+
+    Carried from `main.jac` into `engine/answer_key.jac` so the answer key
+    grades a structured description of the sealed proposal rather than a pile
+    of positional arguments. Declared here, in the blind zone, on purpose:
+    every field is a fact about Trapdoor's own candidate, so nothing about the
+    later amendment leaks into a module the proposing agent's imports can
+    reach. Defaults are the locked-path values - a refusal constructs an empty
+    one and grades nothing.
+    """
+    has param_days: int = 0;
+    has clause_id: str = "";
+    has clause_citation: str = "";
+    has clause_test_key: str = "";
+    has bypasses_predecessors: bool = False;
+    has is_temporary: bool = False;
+    has filing_window: str = "";
+    has resumes_lapsed_authorizations: bool = False;
+    has origin: str = "";
+    has sha256: str = "";
 }
 
 obj ClauseCheck {
