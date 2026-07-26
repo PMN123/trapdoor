@@ -49,7 +49,7 @@ import from engine.repair {
     CANONICAL_CASEBOOK, CONTINUITY_INVARIANT, EAD_FACT_ORDER, all_facts,
     canonical_payload, ensure_patches, fact_text, finding_summary, payload_hash,
     staged_patches, violates_continuity, without_facts, NARROW_PATCH_ID,
-    BROAD_PATCH_ID
+    BROAD_PATCH_ID, PROPOSED_EXTENSION_DAYS
 }
 import from engine.ead_2022 {
     EAD_SNAPSHOT_DATE, ensure_graph, source_hash
@@ -762,6 +762,22 @@ obj ProposalView {
     has note: str;
 }
 
+obj PatchDraft {
+    has target_clause_id: str;
+    has kind: str;
+    has proposed_param_days: int;
+    has proposed_text: str;
+    has rationale: str;
+}
+
+obj PatchDraftRun {
+    has draft: PatchDraft;
+    has draft_status: str;
+    has draft_note: str;
+    has agrees_with_staged: bool;
+    has staged_patch_id: str;
+}
+
 # ==========================================================================
 # The minimiser.
 #
@@ -1433,6 +1449,87 @@ def:pub reveal_answer_key(patch_id: str) -> AnswerKeyView {
     );
 }
 
+# --------------------------------------------------------------------------
+# Typed patch drafting. Decorative on purpose: it drafts, it never decides.
+#
+# The deterministic candidates are what the regression runs, always. This
+# endpoint exists to show the model producing a *typed* repair rather than
+# prose, and to say out loud when it agrees with what was already staged.
+# A stall here costs nothing - the cached candidate is the one that ships.
+# --------------------------------------------------------------------------
+
+sem PatchDraft = "A proposed amendment to one clause of the regulation.";
+sem PatchDraft.target_clause_id = "The id of the single clause to amend, for example 'C5'.";
+sem PatchDraft.kind = "NARROW_PARAM when only the clause's numeric parameter changes; "
+    "BROAD_UNCONDITIONAL when earlier conditions would be waived.";
+sem PatchDraft.proposed_param_days = "The new number of days the automatic extension should run.";
+sem PatchDraft.proposed_text = "The replacement clause text, in the register of the original.";
+sem PatchDraft.rationale = "One sentence: why this change fixes the counterexample without "
+    "letting any non-compliant applicant through.";
+
+sem draft_patch = "You are drafting a minimal amendment to a federal regulation. You are given "
+    "a minimised counterexample - a worker who satisfied every condition of the rule and lost "
+    "work authorization anyway - and the text of the clause that failed them. Change as little "
+    "as possible. Every condition that is doing real work must survive your amendment; the only "
+    "thing you may relax is what the counterexample proves is too strict.";
+sem draft_patch.finding_summary = "The minimised counterexample and the facts that are load-bearing.";
+sem draft_patch.clause_text = "The current text of the clause that failed, and its parameter.";
+
+def draft_patch(finding_summary: str, clause_text: str) -> PatchDraft by llm();
+
+
+def:pub draft_repair -> PatchDraftRun {
+    _ = ensure_patches();
+    view = minimise_finding(FINDING_CASE_ID);
+    target = "";
+    text = "";
+    days = 0;
+    for clause in _ordered_clauses() {
+        if clause.test_key == "extension_window" {
+            target = clause.clause_id;
+            text = clause.text;
+            days = clause.param_days;
+        }
+    }
+    brief = f"{view.summary} Load-bearing facts: " + " | ".join(view.minimal_facts);
+    clause_brief = f"Clause {target} currently caps the automatic extension at {days} days: {text}";
+
+    status = "MODEL";
+    note = "";
+    try {
+        draft = draft_patch(brief, clause_brief);
+    } except Exception as err {
+        status = "FALLBACK_CACHED";
+        note = f"Typed drafting did not settle ({str(err)[:120]}); showing the cached "
+            + "deterministic candidate instead. The regression runs the staged candidates "
+            + "either way - drafting never decides anything.";
+        draft = PatchDraft(
+            target_clause_id=target,
+            kind="NARROW_PARAM",
+            proposed_param_days=PROPOSED_EXTENSION_DAYS,
+            proposed_text="",
+            rationale="Cached deterministic candidate."
+        );
+    }
+    staged = [item for item in staged_patches() if item.patch_id == NARROW_PATCH_ID];
+    agrees = False;
+    if len(staged) > 0 {
+        agrees = draft.proposed_param_days == staged[0].proposed_param_days
+            and draft.target_clause_id == staged[0].target_clause_id
+            and draft.kind == staged[0].kind;
+    }
+    if status == "MODEL" and note == "" {
+        note = "The model drafted a typed amendment. It is shown for comparison only - the "
+            + "regression below runs the deterministic staged candidates.";
+    }
+    return PatchDraftRun(
+        draft=draft,
+        draft_status=status,
+        draft_note=note,
+        agrees_with_staged=agrees,
+        staged_patch_id=NARROW_PATCH_ID
+    );
+}
 
 # --------------------------------------------------------------------------
 # P2 mounts the client here at integration:

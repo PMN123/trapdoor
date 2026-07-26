@@ -602,3 +602,40 @@ test "a rejected patch can never be frozen and never unlocks the key" {
         }
     }
 }
+
+
+test "typed patch drafting returns a typed amendment and never decides anything" {
+    llm = MockLLM(model_name="mockllm", config={"outputs": [
+        PatchDraft(
+            target_clause_id="C5",
+            kind="NARROW_PARAM",
+            proposed_param_days=540,
+            proposed_text="The automatic extension runs for up to 540 days.",
+            rationale="Only the cap is too short; every (d)(1) condition did its job."
+        ),
+        PatchDraft(
+            target_clause_id="C5",
+            kind="NARROW_PARAM",
+            proposed_param_days=540,
+            proposed_text="The automatic extension runs for up to 540 days.",
+            rationale="Only the cap is too short; every (d)(1) condition did its job."
+        )
+    ]});
+
+    run = draft_repair();
+    # Typed object, not prose to be parsed.
+    assert run.draft.target_clause_id == "C5";
+    assert run.draft.proposed_param_days == 540;
+    assert run.agrees_with_staged;
+    assert run.staged_patch_id == "NARROW_ELIGIBLE_540";
+    # Insist on the model path here. The cached fallback also returns 540 on
+    # C5, so accepting either status would let a broken byLLM wiring pass this
+    # test forever - the fallback leaves proposed_text empty, and that is the
+    # tell.
+    assert run.draft_status == "MODEL", f"drafting fell back: {run.draft_note}";
+    assert run.draft.proposed_text != "";
+
+    # And the draft is inert: it created no candidate and moved no status.
+    assert len(list_patch_candidates()) == 2,
+        "drafting staged a third candidate - a model must not be able to do that";
+}
