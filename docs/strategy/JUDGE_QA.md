@@ -56,7 +56,7 @@ Show the tool calls and iteration log. Do not call a fixed sequence of determini
 
 No.
 
-- The LLM may extract typed draft facts from the fictional policy.
+- The LLM may extract typed draft facts from the pinned regulation text.
 - The LLM may propose test cases or a repair.
 - Deterministic Jac traversal computes all decisions.
 - A deterministic auditor accepts or rejects every proposed repair.
@@ -76,9 +76,27 @@ The honest claim is “this patch passes this explicit regression suite,” not 
 
 ## “Is this real law?”
 
-No. The hackathon demonstration uses a clearly labeled fictional emergency-relief policy and synthetic applicants. This avoids legal advice, false accuracy claims, and dependency on changing regulations.
+**The regulation is real. The applicants are not.**
 
-The product thesis generalizes; the shipped evidence remains narrow.
+- **Real:** `8 CFR 274a.13`, the automatic-extension rule, pinned to the text in force on
+  **2022-01-01** and displayed on screen with its citation and `body_sha256`. Amendment
+  cross-references are stripped at ingest, so the engine cannot read forward from its snapshot.
+- **Synthetic:** the **seven applicant controls**. They are constructed from the regulation to pin
+  its behaviour — not real people, not real filings, not real case law. **There are no legal cases
+  in this build**, real or otherwise; there are seven fabricated applicants and one real rule.
+- **One real historical regulatory episode:** DHS published **87 FR 26614** on 2022-05-04, addressing
+  the same failure mode the engine found. The engine grades its own blind proposal against that
+  publication on four dimensions and reports a **partial match — 2 of 4** in cached mode, **1 of 4**
+  on the live local model.
+
+What that does **not** license: it is not legal advice, not an accuracy figure, not a hit rate, and
+not a claim that the engine produced the same fix. DHS added a temporary `(d)(5)` with a filing
+window closing 2023-10-26 and revived already-lapsed authorizations; Trapdoor proposed a permanent
+in-place rewrite of `(d)(3)`. The blinding is **source-blind, not training-cutoff-blind** — the
+model's training data very likely contains the 2022 rule, which is exactly why the proposal's origin
+is printed on screen.
+
+The product thesis generalizes; the shipped evidence is **one graded episode** and stays narrow.
 
 ## “What is technically hard here?”
 
@@ -119,7 +137,7 @@ Do not spend live-demo time on a speculative market-size slide unless asked.
 
 Answer only with what the commit history proves. A strong factual format:
 
-> During hacking hours we built the Jac graph model, deterministic walkers, agent tool loop, UI, synthetic policy, regression cases, and demo. Before the event we only researched and planned; the private planning repository contains no implementation.
+> During hacking hours we built the Jac graph model, deterministic walkers, the agent tool loop, the client UI, the eCFR ingester, the seven synthetic controls against the real pinned regulation text, the minimiser, the regression and freeze pipeline, and the demo. Before the event we only researched and planned; the private planning repository contains no implementation.
 
 ## “What happens next?”
 
@@ -136,6 +154,10 @@ Do not lead with automatic deployment of policy changes.
 ## Answers that lose
 
 - “We have seven agents.”
+- “We tested it on seven real legal cases.” — there are **seven synthetic applicant controls** and
+  **one real regulatory episode**. Never merge those two numbers into one claim.
+- “It proposed the same fix the government did.” — it is a **partial match, 2 of 4** (1 of 4 live).
+- “Our hit rate is …” / “It’s right N% of the time.” — one episode, no denominator, no rate exists.
 - “The AI understands the law.”
 - “This eliminates bias.”
 - “The model guarantees fairness.”
