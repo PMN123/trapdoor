@@ -6,6 +6,33 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D22. Koyal is a gated cinematic regression, not a proof engine
+
+**Trigger.** Organizers announced a Koyal creative-use subtrack with three free Pro minutes and
+asked for integrations or workflows beyond a pretty video. The user asked whether Koyal could be
+integrated into Trapdoor and requested a plan.
+
+**Decision.** Plan a three-branch cinematic regression: the same fictional composite and facts
+under the baseline rule, the broad repair Jac rejects after `C-003` escapes, and the narrow repair
+Jac accepts with only `C-001` changed. Koyal supplies the cinematic scenes; Trapdoor overlays every
+case id, date, clause, verdict, patch status, hash, and historical grade from the live server.
+Persistent copy says that Koyal visualizes and Jac verifies.
+
+**Integration boundary.** No supported public Koyal API or SDK was found in official materials, so
+the hackathon path is a manual script/shot-list handoff plus a downloaded local export. Do not call
+undocumented web-app endpoints, store Koyal credentials, add a server endpoint, or change the
+frozen contract. A supported API is a future upgrade unless Koyal confirms one directly.
+
+**Gate.** Prepare the prompt pack now, but start no implementation or credit spend until R009's
+mounted Phase 3, reset-race, browser, and visual gates pass. If that has not happened by 15:30,
+cancel the in-app hook and use any pre-rendered excerpt only in the submission/sponsor presentation.
+The hard feature freeze remains 16:30.
+
+Full plan: `docs/strategy/KOYAL_INTEGRATION_PLAN.md`. Build receipt: R010 in
+`docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
 ### D21. Phase 3 and the first client pass remain blocked at the integrity gate
 
 **Trigger.** P1 and P2 each reported their assigned work complete and asked for independent
