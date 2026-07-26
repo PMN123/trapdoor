@@ -264,3 +264,36 @@ def staged_patches -> list[PatchCandidate] {
     ledgers = [root --> [?:Ledger]];
     return [ledgers[0] ->:Stages:-> [?:PatchCandidate]];
 }
+
+# --------------------------------------------------------------------------
+# Freezing.
+# --------------------------------------------------------------------------
+
+
+"""The exact bytes the proposal hash is taken over.
+
+Field-labelled and newline-separated, so it is readable on screen and so two
+different proposals cannot collide by reordering. It carries the finding the
+repair answers, the clause it amends, the kind of change, the proposed text
+and the proposed parameter - move any one of those and the hash moves with it.
+"""
+def canonical_payload(finding: Finding, clause: Clause, patch: PatchCandidate) -> str {
+    facts = " | ".join(finding.minimal_facts);
+    return "trapdoor/proposal/v1\n"
+        + f"finding_id: {finding.finding_id}\n"
+        + f"finding_case_id: {finding.case_id}\n"
+        + f"violated_invariant: {finding.violated_invariant}\n"
+        + f"minimal_facts: {facts}\n"
+        + f"target_clause_id: {clause.clause_id}\n"
+        + f"target_clause_citation: {clause.citation}\n"
+        + f"target_clause_param_days: {clause.param_days}\n"
+        + f"patch_kind: {patch.kind}\n"
+        + f"proposed_param_days: {patch.proposed_param_days}\n"
+        + f"proposed_text: {patch.proposed_text}\n";
+}
+
+
+"""SHA-256 of a canonical payload, hex."""
+def payload_hash(payload: str) -> str {
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest();
+}

@@ -157,6 +157,23 @@ node PatchCandidate {
     has bypasses_predecessors: bool = False;
 }
 
+node FrozenProposal {
+    """An accepted proposal, sealed before the answer key may be opened.
+
+    `sha256` is taken over `canonical_payload`, which is built from the
+    finding, the target clause, the patch kind, the proposed text and the
+    proposed parameter - so the hash moves if any of those move. Freezing is
+    what earns the right to look at what actually happened.
+    """
+    has proposal_id: str;
+    has patch_id: str;
+    has finding_id: str;
+    has canonical_payload: str;
+    has sha256: str = "";
+    has frozen: bool = False;
+    has note: str = "";
+}
+
 node CaseBook {
     """Container for the seeded control pack and any generated applicants."""
     has book_id: str = "ead-cases";
@@ -183,6 +200,8 @@ edge Minimises: Finding --> Applicant {}
 edge Patches: PatchCandidate --> Clause {}
 edge Found: Ledger --> Finding {}
 edge Stages: Ledger --> PatchCandidate {}
+edge Proposes: Finding --> PatchCandidate {}
+edge Freezes: PatchCandidate --> FrozenProposal {}
 
 # --------------------------------------------------------------------------
 # Plain data carried between the evaluator and its callers.

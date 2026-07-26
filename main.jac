@@ -44,9 +44,10 @@ found - never what a model said.
 import os;
 import from jaclang.byllm.lib { Model }
 import from engine.clauses { check_clause }
+import from engine.answer_key { AnswerKeyView, reveal }
 import from engine.repair {
     CANONICAL_CASEBOOK, CONTINUITY_INVARIANT, EAD_FACT_ORDER, all_facts,
-    ensure_patches, fact_text, finding_summary,
+    canonical_payload, ensure_patches, fact_text, finding_summary, payload_hash,
     staged_patches, violates_continuity, without_facts, NARROW_PATCH_ID,
     BROAD_PATCH_ID
 }
@@ -55,10 +56,10 @@ import from engine.ead_2022 {
 }
 import from engine.policy {
     Applicant, Attempt, CaseBook, Clause, ClauseCheck, ClauseStatus, Concerns,
-    Contains, Finding, Found, Guards,
+    Contains, Finding, Found, FrozenProposal, Freezes, Guards,
     Holds, Invariant, Ledger, Logged, Minimises, Outcome, PatchCandidate,
     PatchOverlay, PatchStatus, Patches, Policy, Precedes,
-    Produced, Source, Sourced, Stages,
+    Produced, Proposes, Source, Sourced, Stages,
     Verdict
 }
 
@@ -751,6 +752,16 @@ obj RegressionResult {
     has policy_version: str;
 }
 
+obj ProposalView {
+    has proposal_id: str;
+    has patch_id: str;
+    has finding_id: str;
+    has frozen: bool;
+    has canonical_payload: str;
+    has sha256: str;
+    has note: str;
+}
+
 # ==========================================================================
 # The minimiser.
 #
@@ -1238,6 +1249,190 @@ def:pub replay_patch_cycle -> list[RegressionResult] {
     return results;
 }
 
+# --------------------------------------------------------------------------
+# The freeze. Nothing downstream of this may be reached without it.
+# --------------------------------------------------------------------------
+
+def _locked_proposal(patch_id: str, note: str) -> ProposalView {
+    return ProposalView(
+        proposal_id="",
+        patch_id=patch_id,
+        finding_id="",
+        frozen=False,
+        canonical_payload="",
+        sha256="",
+        note=note
+    );
+}
+
+
+def:pub freeze_proposal(patch_id: str) -> ProposalView {
+    _ = ensure_patches();
+    matches = [item for item in staged_patches() if item.patch_id == patch_id];
+    if len(matches) == 0 {
+        return _locked_proposal(patch_id, f"No staged patch is filed under id '{patch_id}'.");
+    }
+    patch = matches[0];
+    if patch.status != PatchStatus.ACCEPTED {
+        return _locked_proposal(
+            patch_id,
+            f"Patch {patch_id} is {patch.status} - only a patch the regression accepted "
+                + "can be frozen. Run run_regression first."
+        );
+    }
+
+    ledgers = [root --> [?:Ledger]];
+    findings = [ledgers[0] ->:Found:-> [?:Finding]];
+    wanted = f"F-{FINDING_CASE_ID}";
+    owned = [item for item in findings if item.finding_id == wanted];
+    if len(owned) == 0 {
+        return _locked_proposal(
+            patch_id,
+            f"Patch {patch_id} has no minimised finding behind it. Run minimise_finding "
+                + f"on {FINDING_CASE_ID} first - a proposal with no counterexample is not "
+                + "evidence of anything."
+        );
+    }
+    finding = owned[0];
+
+    clauses = [item for item in _ordered_clauses() if item.clause_id == patch.target_clause_id];
+    if len(clauses) == 0 {
+        return _locked_proposal(patch_id, f"Patch {patch_id} targets a clause that is not in the ladder.");
+    }
+    clause = clauses[0];
+
+    payload = canonical_payload(finding, clause, patch);
+    digest = payload_hash(payload);
+
+    sealed = [patch ->:Freezes:-> [?:FrozenProposal]];
+    if len(sealed) > 0 {
+        existing = sealed[0];
+        # Re-freezing is idempotent by design: the payload is a pure function
+        # of the finding, the clause and the patch, so a second call must
+        # reproduce the same digest or something upstream has moved.
+        existing.canonical_payload = payload;
+        existing.sha256 = digest;
+        existing.frozen = True;
+        return _proposal_view(existing);
+    }
+
+    proposal = FrozenProposal(
+        proposal_id=f"P-{patch_id}",
+        patch_id=patch_id,
+        finding_id=finding.finding_id,
+        canonical_payload=payload,
+        sha256=digest,
+        frozen=True,
+        note="Sealed before the answer key was reachable. The digest covers the finding, "
+            + "the target clause, the patch kind, the proposed text and the proposed "
+            + "parameter - change any one of them and this hash moves."
+    );
+    patch +>:Freezes:+> proposal;
+    if len([finding ->:Proposes:-> [?:PatchCandidate]]) == 0 {
+        finding +>:Proposes:+> patch;
+    }
+    return _proposal_view(proposal);
+}
+
+
+def _proposal_view(proposal: FrozenProposal) -> ProposalView {
+    return ProposalView(
+        proposal_id=proposal.proposal_id,
+        patch_id=proposal.patch_id,
+        finding_id=proposal.finding_id,
+        frozen=proposal.frozen,
+        canonical_payload=proposal.canonical_payload,
+        sha256=proposal.sha256,
+        note=proposal.note
+    );
+}
+
+
+def:pub get_frozen_proposal(patch_id: str) -> ProposalView {
+    _ = ensure_patches();
+    matches = [item for item in staged_patches() if item.patch_id == patch_id];
+    if len(matches) == 0 {
+        return _locked_proposal(patch_id, f"No staged patch is filed under id '{patch_id}'.");
+    }
+    sealed = [matches[0] ->:Freezes:-> [?:FrozenProposal]];
+    if len(sealed) == 0 {
+        return _locked_proposal(patch_id, f"Patch {patch_id} has not been frozen.");
+    }
+    return _proposal_view(sealed[0]);
+}
+
+# --------------------------------------------------------------------------
+# The answer key. Locked until a proposal is accepted AND frozen AND hashed.
+#
+# The strings live in engine/answer_key.jac and are reached through exactly
+# one imported symbol, so this file - the file that defines the agent's tool
+# grant - contains none of them.
+# --------------------------------------------------------------------------
+
+def:pub reveal_answer_key(patch_id: str) -> AnswerKeyView {
+    _ = ensure_patches();
+    matches = [item for item in staged_patches() if item.patch_id == patch_id];
+    if len(matches) == 0 {
+        return reveal(
+            False,
+            f"No staged patch is filed under id '{patch_id}'. The answer key stays shut.",
+            0, "", "", False, ""
+        );
+    }
+    patch = matches[0];
+    if patch.status == PatchStatus.STAGED {
+        return reveal(
+            False,
+            f"Patch {patch_id} is still STAGED. The answer key opens only after a repair "
+                + "has survived the regression and been frozen - looking first would make "
+                + "the retrodiction worthless.",
+            0, "", "", False, ""
+        );
+    }
+    if patch.status == PatchStatus.REJECTED {
+        return reveal(
+            False,
+            f"Patch {patch_id} was REJECTED by the regression. {patch.rejected_because}",
+            0, "", "", False, ""
+        );
+    }
+
+    sealed = [patch ->:Freezes:-> [?:FrozenProposal]];
+    if len(sealed) == 0 {
+        return reveal(
+            False,
+            f"Patch {patch_id} was accepted but never frozen. Call freeze_proposal first: "
+                + "an unhashed proposal can still be edited after the fact, which is exactly "
+                + "what the freeze exists to rule out.",
+            0, "", "", False, ""
+        );
+    }
+    proposal = sealed[0];
+    if not proposal.frozen or proposal.sha256 == "" {
+        return reveal(
+            False,
+            f"Patch {patch_id} has a proposal record but no SHA-256. Freeze it first.",
+            0, "", "", False, ""
+        );
+    }
+
+    test_key = "";
+    for clause in _ordered_clauses() {
+        if clause.clause_id == patch.target_clause_id {
+            test_key = clause.test_key;
+        }
+    }
+    return reveal(
+        True,
+        "",
+        patch.proposed_param_days,
+        patch.target_clause_id,
+        test_key,
+        patch.bypasses_predecessors,
+        proposal.sha256
+    );
+}
+
 
 # --------------------------------------------------------------------------
 # P2 mounts the client here at integration:
@@ -1308,5 +1503,21 @@ with entry:__main__ {
         print(f"  => authoritative {result.patch_id} target param_days still "
             + f"{result.authoritative_param_days}");
 
+        sealed = freeze_proposal(patch_id);
+        if sealed.frozen {
+            print(f"  => FROZEN {sealed.proposal_id}  sha256 = {sealed.sha256}");
+        } else {
+            print(f"  => not frozen: {sealed.note}");
+        }
+        key = reveal_answer_key(patch_id);
+        if key.unlocked {
+            print(f"  => ANSWER KEY {key.citation} ({key.published_on}): "
+                + f"{key.amended_param_days} days");
+            print(f"     proposed {key.proposed_param_days} on {key.proposed_clause_id}  "
+                + f"parameter_match={key.parameter_match}  scope_match={key.scope_match}");
+            print(f"     claim: {key.claim_label}");
+        } else {
+            print(f"  => answer key LOCKED: {key.lock_reason}");
+        }
     }
 }

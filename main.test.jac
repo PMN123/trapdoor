@@ -420,9 +420,14 @@ test "both repairs are staged, typed, and inactive until a regression runs" {
 
 
 test "the broad repair is rejected, and it names the control that escaped" {
-    inert = [item for item in list_patch_candidates()
-             if item.patch_id == "BROAD_UNCONDITIONAL_540"][0];
-    assert inert.status == PatchStatus.STAGED, "a candidate must be inert until regressed";
+    # A staged patch opens nothing.
+    staged_lock = reveal_answer_key("BROAD_UNCONDITIONAL_540");
+    assert not staged_lock.unlocked, "a STAGED patch must not unlock the answer key";
+    assert "STAGED" in staged_lock.lock_reason;
+    assert staged_lock.citation == "";
+    assert not freeze_proposal("BROAD_UNCONDITIONAL_540").frozen,
+        "a patch that has not passed the regression must not be freezable";
+
     broad = run_regression("BROAD_UNCONDITIONAL_540");
     assert not broad.accepted;
     assert broad.status == PatchStatus.REJECTED;
@@ -440,6 +445,13 @@ test "the broad repair is rejected, and it names the control that escaped" {
     c003 = [row for row in broad.rows if row.case_id == "C-003"][0];
     assert c003.baseline_trace == ["C1"];
     assert c003.patched_trace == ["C1", "C2", "C3", "C4", "C5"];
+
+    # And a rejected patch stays sealed.
+    assert not freeze_proposal("BROAD_UNCONDITIONAL_540").frozen;
+    rejected_lock = reveal_answer_key("BROAD_UNCONDITIONAL_540");
+    assert not rejected_lock.unlocked;
+    assert rejected_lock.citation == "" and rejected_lock.summary == "";
+    assert "REJECTED" in rejected_lock.lock_reason;
 }
 
 
@@ -472,6 +484,58 @@ test "the narrow repair is accepted and every one of the seven controls holds" {
         + "that must never happen";
     assert [view.citation for view in ladder] == [row[1] for row in EXPECTED_CITATIONS],
         "the source clause graph changed under a regression run";
+}
+
+
+test "the accepted proposal freezes, and only then does the answer key open" {
+    unknown = reveal_answer_key("NO_SUCH_PATCH");
+    assert not unknown.unlocked;
+    assert unknown.citation == "" and unknown.summary == "";
+
+    _ = minimise_finding("C-001");
+    narrow = run_regression("NARROW_ELIGIBLE_540");
+    assert narrow.accepted;
+
+    # Accepted but unhashed is still locked.
+    unhashed_lock = reveal_answer_key("NARROW_ELIGIBLE_540");
+    assert not unhashed_lock.unlocked,
+        "an accepted-but-unfrozen proposal must not open the answer key";
+    assert "never frozen" in unhashed_lock.lock_reason;
+    assert unhashed_lock.citation == "";
+
+    sealed = freeze_proposal("NARROW_ELIGIBLE_540");
+    assert sealed.frozen;
+    assert len(sealed.sha256) == 64;
+    assert sealed.finding_id == "F-C-001";
+    for marker in ["finding_id:", "minimal_facts:", "target_clause_id:", "patch_kind:",
+                   "proposed_text:", "proposed_param_days:"] {
+        assert marker in sealed.canonical_payload,
+            f"the canonical payload is missing {marker!r}";
+    }
+    # Re-freezing must reproduce the digest exactly.
+    again = freeze_proposal("NARROW_ELIGIBLE_540");
+    assert again.sha256 == sealed.sha256, "the proposal hash is not stable across runs";
+    assert again.canonical_payload == sealed.canonical_payload;
+    assert get_frozen_proposal("NARROW_ELIGIBLE_540").sha256 == sealed.sha256;
+
+    key = reveal_answer_key("NARROW_ELIGIBLE_540");
+    assert key.unlocked;
+    assert key.lock_reason == "";
+    assert key.citation == "87 FR 26614";
+    assert key.published_on == "2022-05-04";
+    assert key.amended_param_days == 540;
+    assert key.proposed_param_days == 540;
+    assert key.parameter_match and key.scope_match;
+    assert "540" in key.summary;
+    assert key.proposal_sha256 == sealed.sha256;
+
+    # The claim discipline is a test, not a convention.
+    assert key.claim_label == "one historical retrodiction";
+    for banned in ["hit rate", "accuracy rate", "% correct", "success rate"] {
+        assert banned not in key.claim_label.lower();
+    }
+    assert "denominator" in key.caveat.lower();
+    assert "not a hit rate" in key.caveat.lower();
 }
 
 
@@ -518,5 +582,23 @@ test "the blind source file never names the amendment" {
     for leak in ["540", "26614", "87 FR", "temporary final rule"] {
         assert leak.lower() not in src.body.lower();
         assert leak.lower() not in src.provenance_note.lower();
+    }
+}
+
+
+test "a rejected patch can never be frozen and never unlocks the key" {
+    # Independent of the lifecycle test: whatever state the graph is in,
+    # asking for the answer key on a patch that has not been accepted AND
+    # frozen must come back empty rather than partially filled.
+    for patch_id in ["", "BROAD_UNCONDITIONAL_540", "made-up-id"] {
+        view = reveal_answer_key(patch_id);
+        if not view.unlocked {
+            assert view.citation == "";
+            assert view.summary == "";
+            assert view.comparison == "";
+            assert view.caveat == "";
+            assert view.amended_param_days == 0;
+            assert view.lock_reason != "", "a refusal must say why";
+        }
     }
 }
