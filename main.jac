@@ -42,6 +42,7 @@ found - never what a model said.
 # PHASE 3 - additive. Every name and shape above is unchanged.
 #
 #   minimise_finding(case_id: str)     -> FindingView
+#   stage_repair()                     -> PatchStagingRun
 #   list_patch_candidates()            -> list[PatchView]      (broad, then narrow)
 #   run_regression(patch_id: str)      -> RegressionResult
 #   replay_patch_cycle()               -> list[RegressionResult]
@@ -49,14 +50,29 @@ found - never what a model said.
 #   get_frozen_proposal(patch_id: str) -> ProposalView
 #   reveal_answer_key(patch_id: str)   -> AnswerKeyView
 #   draft_repair()                     -> PatchDraftRun
+#   audit_counts()                     -> AuditCounts
 #
 #   PatchStatus   "STAGED" | "ACCEPTED" | "REJECTED"
-#   patch ids     "BROAD_UNCONDITIONAL_540" | "NARROW_ELIGIBLE_540"
+#   patch ids     "BROAD_UNCONDITIONAL_<days>" | "NARROW_ELIGIBLE_<days>"
+#                 Read them off PatchStagingRun; with the drafted cap at 540
+#                 they are the v1 strings byte for byte.
+#
+# ORDER MATTERS AND IS ENFORCED. Nothing is staged until a repair is drafted,
+# and nothing may be drafted until a completed 1-minimal finding exists:
+#
+#   minimise_finding("C-001") -> stage_repair() -> run_regression(broad)
+#     -> run_regression(narrow) -> freeze_proposal(narrow)
+#     -> reveal_answer_key(narrow)
+#
+# list_patch_candidates() is [] before stage_repair(), and run_regression on
+# an unstaged id returns a refusal rather than inventing one.
+# replay_patch_cycle() runs the whole sequence in one call.
 #
 # The gate is real: reveal_answer_key stays locked until the patch is
-# ACCEPTED by run_regression AND sealed by freeze_proposal. A locked view
-# has every answer-key field blank and a populated lock_reason - render the
-# reason, never treat a blank citation as "loading".
+# ACCEPTED by run_regression AND sealed by freeze_proposal AND the sealed
+# digest still matches a payload recomputed from the live graph. A locked
+# view has every answer-key field blank and a populated lock_reason - render
+# the reason, never treat a blank citation as "loading".
 # ==========================================================================
 """
 
@@ -65,10 +81,10 @@ import from jaclang.byllm.lib { Model }
 import from engine.clauses { check_clause }
 import from engine.answer_key { AnswerKeyView, reveal }
 import from engine.repair {
-    CANONICAL_CASEBOOK, CONTINUITY_INVARIANT, EAD_FACT_ORDER, all_facts,
-    canonical_payload, ensure_patches, fact_text, finding_summary, payload_hash,
-    staged_patches, violates_continuity, without_facts, NARROW_PATCH_ID,
-    BROAD_PATCH_ID, PROPOSED_EXTENSION_DAYS
+    CACHED_EXTENSION_DAYS, CANONICAL_CASEBOOK, CONTINUITY_INVARIANT, DRAFTABLE_KIND,
+    EAD_FACT_ORDER, ORIGIN_CACHED, ORIGIN_MODEL, all_facts, cached_draft_rationale,
+    cached_draft_text, canonical_payload, fact_text, finding_summary, payload_hash,
+    stage_pair, staged_patches, validate_draft, violates_continuity, without_facts
 }
 import from engine.ead_2022 {
     EAD_SNAPSHOT_DATE, ensure_graph, source_hash
@@ -747,6 +763,7 @@ obj FindingView {
     has evaluations: int;
     has found: bool;
     has note: str;
+    has first_failing_clause: str;
 }
 
 obj PatchView {
@@ -760,6 +777,18 @@ obj PatchView {
     has rationale: str;
     has status: PatchStatus;
     has rejected_because: str;
+    # Provenance. MODEL_DRAFT is the model's typed draft after it survived
+    # deterministic validation; DERIVED_BROAD is Jac's strawman built from that
+    # same draft; FALLBACK_CACHED is the hand-written candidate used only when
+    # drafting stalled. Show it - a fallback must never read as a model result.
+    has origin: str;
+    has finding_id: str;
+    has derived_from_patch_id: str;
+    # What the candidate does in time. All three are the honest zero values for
+    # a plain parameter change, and the answer key grades them.
+    has is_temporary: bool;
+    has filing_window: str;
+    has resumes_lapsed_authorizations: bool;
 }
 
 obj AuditCounts {
@@ -832,6 +861,31 @@ obj PatchDraftRun {
     has draft_note: str;
     has agrees_with_staged: bool;
     has staged_patch_id: str;
+}
+
+obj PatchStagingRun {
+    """What happened when the drafted repair was put on the graph.
+
+    `staged` false means nothing was staged and `note` says why - most often
+    that no completed 1-minimal finding exists yet, or that the draft failed
+    validation and `validation_errors` lists every reason.
+
+    `draft` is not a preview of the staged candidate. When `origin` is
+    MODEL_DRAFT it IS the staged candidate: the same parameter, the same text
+    and the same rationale are on the `PatchCandidate` node the regression
+    reads and the freeze hashes.
+    """
+    has staged: bool;
+    has origin: str;
+    has draft: PatchDraft;
+    has draft_status: str;
+    has draft_note: str;
+    has validation_errors: list[str];
+    has finding_id: str;
+    has narrow_patch_id: str;
+    has broad_patch_id: str;
+    has patches: list[PatchView];
+    has note: str;
 }
 
 # ==========================================================================
@@ -1279,7 +1333,8 @@ def _finding_view(record: Finding) -> FindingView {
         one_minimal=record.one_minimal,
         evaluations=record.evaluations,
         found=True,
-        note=""
+        note="",
+        first_failing_clause=record.first_failing_clause
     );
 }
 
@@ -1304,7 +1359,8 @@ def:pub minimise_finding(case_id: str) -> FindingView {
             evaluations=walk.evaluations,
             found=False,
             note=f"No continuity violation to minimise for case id '{case_id}'. The "
-                + "minimiser reports nothing rather than manufacturing a finding."
+                + "minimiser reports nothing rather than manufacturing a finding.",
+            first_failing_clause=""
         );
     }
     return _finding_view(walk.reports[0]);
@@ -1328,18 +1384,28 @@ def _patch_view(patch: PatchCandidate) -> PatchView {
         bypasses_predecessors=patch.bypasses_predecessors,
         rationale=patch.rationale,
         status=patch.status,
-        rejected_because=patch.rejected_because
+        rejected_because=patch.rejected_because,
+        origin=patch.origin,
+        finding_id=patch.finding_id,
+        derived_from_patch_id=patch.derived_from_patch_id,
+        is_temporary=patch.is_temporary,
+        filing_window=patch.filing_window,
+        resumes_lapsed_authorizations=patch.resumes_lapsed_authorizations
     );
 }
 
 
+"""Staged candidates in staging order: the derived broad one, then the drafted narrow one.
+
+Empty until `stage_repair()` runs. That is deliberate - a candidate that
+appears because somebody listed candidates is not a proposal, it is furniture.
+"""
 def:pub list_patch_candidates -> list[PatchView] {
     return [_patch_view(patch) for patch in staged_patches()];
 }
 
 
 def:pub run_regression(patch_id: str) -> RegressionResult {
-    _ = ensure_patches();
     walk = root spawn Regress(patch_id=patch_id, target_case_id=FINDING_CASE_ID);
     return walk.reports[0];
 }
@@ -1381,11 +1447,21 @@ def:pub audit_counts -> AuditCounts {
 }
 
 
-"""Replay the whole patch cycle in the order the demo runs it."""
+"""Replay the whole patch cycle in the order the demo runs it, gates included.
+
+Minimise first, because nothing may be drafted without a completed 1-minimal
+counterexample; stage the drafted repair; then regress the broad strawman and
+the narrow proposal in that order. Returns empty if staging refused - call
+`stage_repair()` directly to find out why.
+"""
 def:pub replay_patch_cycle -> list[RegressionResult] {
-    _ = ensure_patches();
+    _ = minimise_finding(FINDING_CASE_ID);
+    staging = stage_repair();
     results: list[RegressionResult] = [];
-    for patch_id in [BROAD_PATCH_ID, NARROW_PATCH_ID] {
+    if not staging.staged {
+        return results;
+    }
+    for patch_id in [staging.broad_patch_id, staging.narrow_patch_id] {
         results.append(run_regression(patch_id));
     }
     return results;
@@ -1475,7 +1551,6 @@ that follows whatever it is sealing is not evidence of anything. Now the graph
 keeps the original and the caller is told the two have diverged.
 """
 def:pub freeze_proposal(patch_id: str) -> ProposalView {
-    _ = ensure_patches();
     matches = [item for item in staged_patches() if item.patch_id == patch_id];
     if len(matches) == 0 {
         return _locked_proposal(patch_id, f"No staged patch is filed under id '{patch_id}'.");
@@ -1546,7 +1621,6 @@ def _proposal_view(proposal: FrozenProposal) -> ProposalView {
 
 
 def:pub get_frozen_proposal(patch_id: str) -> ProposalView {
-    _ = ensure_patches();
     matches = [item for item in staged_patches() if item.patch_id == patch_id];
     if len(matches) == 0 {
         return _locked_proposal(patch_id, f"No staged patch is filed under id '{patch_id}'.");
@@ -1573,7 +1647,6 @@ def _locked_key(reason: str) -> AnswerKeyView {
 
 
 def:pub reveal_answer_key(patch_id: str) -> AnswerKeyView {
-    _ = ensure_patches();
     matches = [item for item in staged_patches() if item.patch_id == patch_id];
     if len(matches) == 0 {
         return _locked_key(
@@ -1649,14 +1722,32 @@ def:pub reveal_answer_key(patch_id: str) -> AnswerKeyView {
     ));
 }
 
-# --------------------------------------------------------------------------
-# Typed patch drafting. Decorative on purpose: it drafts, it never decides.
+# ==========================================================================
+# Typed patch drafting - and the staging that makes it load-bearing.
 #
-# The deterministic candidates are what the regression runs, always. This
-# endpoint exists to show the model producing a *typed* repair rather than
-# prose, and to say out loud when it agrees with what was already staged.
-# A stall here costs nothing - the cached candidate is the one that ships.
-# --------------------------------------------------------------------------
+# The model authors the proposal that actually gets regressed and frozen. It
+# is not a preview and it is not decoration: `stage_repair` takes the typed
+# draft, hands it to `validate_draft` in the blind-zone repair module, and if
+# Jac accepts it that draft becomes the `PatchCandidate` node the `Regress`
+# walker reads and the freeze hashes.
+#
+# What the model may decide: one number, and the prose that describes it.
+# What it may NOT decide, enforced deterministically rather than by prompt:
+#
+#   - which clause is amended. The draft must target the rung the minimised
+#     counterexample actually failed at, or validation refuses it.
+#   - whether earlier conditions survive. Only NARROW_PARAM is draftable; the
+#     overbroad candidate is Jac's own construction, built from the same
+#     numbers precisely so the negative control is a fair sibling.
+#   - whether anything is accepted. Only `Regress` moves a status.
+#   - what any clause says. `Clause` is never written. `proposed_text` is
+#     documentation and hash material; the executed effect of a NARROW_PARAM
+#     candidate is exactly the parameter substitution the overlay performs, so
+#     no prose the model writes is ever run.
+#
+# And it may not start at all until a completed 1-minimal `Finding` exists.
+# A repair with no counterexample behind it is a guess with a citation on it.
+# ==========================================================================
 
 sem PatchDraft = "A proposed amendment to one clause of the regulation.";
 sem PatchDraft.target_clause_id = "The id of the single clause to amend, for example 'C5'.";
@@ -1678,56 +1769,229 @@ sem draft_patch.clause_text = "The current text of the clause that failed, and i
 def draft_patch(finding_summary: str, clause_text: str) -> PatchDraft by llm();
 
 
-def:pub draft_repair -> PatchDraftRun {
-    _ = ensure_patches();
-    view = minimise_finding(FINDING_CASE_ID);
-    target = "";
-    text = "";
-    days = 0;
-    for clause in _ordered_clauses() {
-        if clause.test_key == "extension_window" {
-            target = clause.clause_id;
-            text = clause.text;
-            days = clause.param_days;
-        }
-    }
-    brief = f"{view.summary} Load-bearing facts: " + " | ".join(view.minimal_facts);
-    clause_brief = f"Clause {target} currently caps the automatic extension at {days} days: {text}";
+"""The draft carried by an already-staged narrow candidate.
 
-    status = "MODEL";
-    note = "";
+Staging is idempotent, so a second call must not re-draft: the candidate on
+the graph IS the draft, and reading it back is what makes that claim checkable
+rather than rhetorical.
+"""
+def _draft_of(patch: PatchCandidate) -> PatchDraft {
+    return PatchDraft(
+        target_clause_id=patch.target_clause_id,
+        kind=patch.kind,
+        proposed_param_days=patch.proposed_param_days,
+        proposed_text=patch.proposed_text,
+        rationale=patch.rationale
+    );
+}
+
+
+def _empty_draft -> PatchDraft {
+    return PatchDraft(
+        target_clause_id="", kind="", proposed_param_days=0, proposed_text="", rationale=""
+    );
+}
+
+
+def _cached_draft(target: Clause) -> PatchDraft {
+    return PatchDraft(
+        target_clause_id=target.clause_id,
+        kind=DRAFTABLE_KIND,
+        proposed_param_days=CACHED_EXTENSION_DAYS,
+        proposed_text=cached_draft_text(CACHED_EXTENSION_DAYS),
+        rationale=cached_draft_rationale()
+    );
+}
+
+
+def _refused_staging(note: str, errors: list[str]) -> PatchStagingRun {
+    return PatchStagingRun(
+        staged=False,
+        origin="",
+        draft=_empty_draft(),
+        draft_status="",
+        draft_note="",
+        validation_errors=errors,
+        finding_id="",
+        narrow_patch_id="",
+        broad_patch_id="",
+        patches=[],
+        note=note
+    );
+}
+
+
+def _staging_view(
+    narrow: PatchCandidate, broad: PatchCandidate, draft_note: str, errors: list[str], note: str
+) -> PatchStagingRun {
+    status = "MODEL" if narrow.origin == ORIGIN_MODEL else "FALLBACK_CACHED";
+    return PatchStagingRun(
+        staged=True,
+        origin=narrow.origin,
+        draft=_draft_of(narrow),
+        draft_status=status,
+        draft_note=draft_note,
+        validation_errors=errors,
+        finding_id=narrow.finding_id,
+        narrow_patch_id=narrow.patch_id,
+        broad_patch_id=broad.patch_id,
+        patches=[_patch_view(item) for item in staged_patches()],
+        note=note
+    );
+}
+
+
+"""Draft a repair, validate it deterministically, and stage what survives.
+
+Idempotent. Once candidates are on the graph this returns them unchanged and
+calls no model, which is why re-running the demo does not re-draft and the
+frozen digest holds still.
+"""
+def:pub stage_repair -> PatchStagingRun {
+    _ = ensure_graph();
+
+    already = staged_patches();
+    narrows = [item for item in already if not item.bypasses_predecessors];
+    broads = [item for item in already if item.bypasses_predecessors];
+    if len(narrows) > 0 and len(broads) > 0 {
+        return _staging_view(
+            narrows[0], broads[0], "", [],
+            "Already staged. The candidate below is the one on the graph - staging is "
+                + "idempotent, so nothing was re-drafted and the frozen digest is stable."
+        );
+    }
+
+    # Gate one: a completed 1-minimal counterexample must already exist. This
+    # is checked, never auto-run, so the order of the demo is a property of
+    # the engine rather than of the click path.
+    owned = _stored_finding(FINDING_CASE_ID);
+    if len(owned) == 0 {
+        return _refused_staging(
+            f"Nothing staged. No minimised finding exists for {FINDING_CASE_ID} - run "
+                + "minimise_finding first. A repair drafted with no counterexample behind "
+                + "it is a guess with a citation on it.",
+            []
+        );
+    }
+    finding = owned[0];
+    if not finding.one_minimal or len(finding.minimal_facts) == 0 {
+        return _refused_staging(
+            f"Nothing staged. Finding {finding.finding_id} is not a completed 1-minimal "
+                + "counterexample, so there is nothing for a repair to answer.",
+            []
+        );
+    }
+
+    targets = [
+        item for item in _ordered_clauses() if item.clause_id == finding.first_failing_clause
+    ];
+    if len(targets) == 0 {
+        return _refused_staging(
+            f"Nothing staged. Finding {finding.finding_id} names failing clause "
+                + f"'{finding.first_failing_clause}', which is not a rung of this ladder.",
+            []
+        );
+    }
+    target = targets[0];
+
+    brief = f"{finding.summary} Load-bearing facts: " + " | ".join(finding.minimal_facts);
+    clause_brief = f"Clause {target.clause_id} currently caps the automatic extension at "
+        + f"{target.param_days} days: {target.text}";
+
+    origin = ORIGIN_MODEL;
+    draft_note = "";
     try {
         draft = draft_patch(brief, clause_brief);
     } except Exception as err {
-        status = "FALLBACK_CACHED";
-        note = f"Typed drafting did not settle ({str(err)[:120]}); showing the cached "
-            + "deterministic candidate instead. The regression runs the staged candidates "
-            + "either way - drafting never decides anything.";
-        draft = PatchDraft(
-            target_clause_id=target,
-            kind="NARROW_PARAM",
-            proposed_param_days=PROPOSED_EXTENSION_DAYS,
-            proposed_text="",
-            rationale="Cached deterministic candidate."
+        origin = ORIGIN_CACHED;
+        draft_note = f"Typed drafting did not settle ({str(err)[:120]}). Staging the "
+            + "hand-written cached candidate instead - it is a chosen number, not one "
+            + "derived from the counterexample, and origin says so on every surface that "
+            + "shows it.";
+        draft = _cached_draft(target);
+    }
+
+    # Gate two: Jac decides whether the draft is admissible. A model that
+    # targets the wrong rung, asks to waive earlier conditions, or proposes a
+    # number that cannot resolve the counterexample is refused here - and the
+    # cached candidate is staged in its place, labelled as such.
+    verdict = validate_draft(
+        finding,
+        _ordered_clauses(),
+        draft.target_clause_id,
+        draft.kind,
+        draft.proposed_param_days,
+        draft.proposed_text
+    );
+    errors = [item for item in verdict.errors];
+    if not verdict.ok {
+        if origin == ORIGIN_MODEL {
+            draft_note = "The model's draft was refused by deterministic validation ("
+                + "; ".join(errors)
+                + "). Staging the hand-written cached candidate instead; this run is NOT a "
+                + "model-drafted proposal and origin records that.";
+        }
+        origin = ORIGIN_CACHED;
+        draft = _cached_draft(target);
+    }
+
+    made = stage_pair(
+        finding,
+        target,
+        draft.proposed_param_days,
+        draft.proposed_text,
+        draft.rationale,
+        origin
+    );
+    if len(made) < 2 {
+        return _refused_staging("Nothing staged. The staging call returned no candidates.", errors);
+    }
+
+    note = "Staged. The narrow candidate IS this draft - same parameter, same text, same "
+        + "rationale - and it is what the regression runs and the freeze hashes. The broad "
+        + "candidate was derived from it by Jac, not by the model, so the negative control "
+        + "shares the proposal's numbers and differs only in scope. Both are STAGED; "
+        + "neither is active.";
+    if origin != ORIGIN_MODEL {
+        note = "Staged from the cached fallback, not from the model. " + note;
+    }
+    return _staging_view(made[1], made[0], draft_note, errors, note);
+}
+
+
+"""The drafted repair, in the v1 shape. Same run as stage_repair - not a second draft."""
+def:pub draft_repair -> PatchDraftRun {
+    staging = stage_repair();
+    if not staging.staged {
+        return PatchDraftRun(
+            draft=staging.draft,
+            draft_status="FALLBACK_CACHED",
+            draft_note=staging.note,
+            agrees_with_staged=False,
+            staged_patch_id=""
         );
     }
-    staged = [item for item in staged_patches() if item.patch_id == NARROW_PATCH_ID];
+    note = staging.draft_note;
+    if note == "" and staging.origin == ORIGIN_MODEL {
+        note = "The model drafted a typed amendment and deterministic validation accepted "
+            + "it, so this draft IS the staged narrow candidate - the one the regression "
+            + "runs and the freeze hashes. The model still decides nothing: only the "
+            + "Regress walker can accept a patch, and no Clause was written.";
+    }
+    staged = [item for item in staged_patches() if item.patch_id == staging.narrow_patch_id];
     agrees = False;
     if len(staged) > 0 {
-        agrees = draft.proposed_param_days == staged[0].proposed_param_days
-            and draft.target_clause_id == staged[0].target_clause_id
-            and draft.kind == staged[0].kind;
-    }
-    if status == "MODEL" and note == "" {
-        note = "The model drafted a typed amendment. It is shown for comparison only - the "
-            + "regression below runs the deterministic staged candidates.";
+        agrees = staging.draft.proposed_param_days == staged[0].proposed_param_days
+            and staging.draft.target_clause_id == staged[0].target_clause_id
+            and staging.draft.kind == staged[0].kind
+            and staging.draft.proposed_text == staged[0].proposed_text;
     }
     return PatchDraftRun(
-        draft=draft,
-        draft_status=status,
+        draft=staging.draft,
+        draft_status=staging.draft_status,
         draft_note=note,
         agrees_with_staged=agrees,
-        staged_patch_id=NARROW_PATCH_ID
+        staged_patch_id=staging.narrow_patch_id
     );
 }
 
@@ -1772,49 +2036,96 @@ with entry:__main__ {
     # ------------------------------------------------------------------
     print("");
     print("--- MINIMISE ------------------------------------------------");
+    before = audit_counts();
     finding = minimise_finding(FINDING_CASE_ID);
-    print(f"  {finding.finding_id}  violates {finding.violated_invariant}  "
-        + f"({finding.evaluations} evaluations, 1-minimal={finding.one_minimal})");
+    print(f"  {finding.finding_id}  violates {finding.violated_invariant} at "
+        + f"{finding.first_failing_clause}  ({finding.evaluations} evaluations, "
+        + f"1-minimal={finding.one_minimal})");
     print(f"  original ({len(finding.original_facts)}): " + ", ".join(finding.original_facts));
     print(f"  removed  ({len(finding.removed_facts)}): " + ", ".join(finding.removed_facts));
     print(f"  MINIMAL  ({len(finding.minimal_facts)}): " + ", ".join(finding.minimal_facts));
     for line in finding.minimality_checks {
         print(f"      drop {line}");
     }
+    after_min = audit_counts();
+    print(f"  audit Outcome nodes: {before.outcomes} -> {after_min.outcomes}   "
+        + f"({finding.evaluations} dry-run evaluations wrote none)");
 
-    for patch_id in [BROAD_PATCH_ID, NARROW_PATCH_ID] {
-        print("");
-        print(f"--- REGRESS {patch_id} ---");
-        result = run_regression(patch_id);
-        for row in result.rows {
-            flag = "ok " if row.ok else "BAD";
-            print(f"  [{flag}] {row.case_id}  {row.baseline_verdict} -> {row.patched_verdict}"
-                + f"   ({row.expectation})");
+    print("");
+    print("--- STAGE (the model drafts; Jac validates and stages) -------");
+    staging = stage_repair();
+    if not staging.staged {
+        print(f"  NOT STAGED: {staging.note}");
+    } else {
+        print(f"  origin        : {staging.origin}   (draft_status={staging.draft_status})");
+        print(f"  drafted       : {staging.draft.proposed_param_days} days on "
+            + f"{staging.draft.target_clause_id}, kind={staging.draft.kind}");
+        print(f"  staged narrow : {staging.narrow_patch_id}");
+        print(f"  derived broad : {staging.broad_patch_id}");
+        if staging.draft_note != "" {
+            print(f"  note          : {staging.draft_note}");
         }
-        print(f"  => {result.status}   target flipped={result.target_flipped}   "
-            + f"failures={result.failure_count}");
-        if not result.accepted {
-            print(f"  => first invalid control that escapes: {result.first_escaped_control}");
-            print(f"  => {result.rejected_because}");
-        }
-        print(f"  => authoritative {result.patch_id} target param_days still "
-            + f"{result.authoritative_param_days}");
-
-        sealed = freeze_proposal(patch_id);
-        if sealed.frozen {
-            print(f"  => FROZEN {sealed.proposal_id}  sha256 = {sealed.sha256}");
-        } else {
-            print(f"  => not frozen: {sealed.note}");
-        }
-        key = reveal_answer_key(patch_id);
-        if key.unlocked {
-            print(f"  => ANSWER KEY {key.citation} ({key.published_on}): "
-                + f"{key.amended_param_days} days");
-            print(f"     proposed {key.proposed_param_days} on {key.proposed_clause_id}  "
-                + f"parameter_match={key.parameter_match}  scope_match={key.scope_match}");
-            print(f"     claim: {key.claim_label}");
-        } else {
-            print(f"  => answer key LOCKED: {key.lock_reason}");
+        for entry in staging.validation_errors {
+            print(f"  validator     : {entry}");
         }
     }
+
+    if staging.staged {
+        for patch_id in [staging.broad_patch_id, staging.narrow_patch_id] {
+            print("");
+            print(f"--- REGRESS {patch_id} ---");
+            pre = audit_counts();
+            result = run_regression(patch_id);
+            for row in result.rows {
+                flag = "ok " if row.ok else "BAD";
+                print(f"  [{flag}] {row.case_id}  {row.baseline_verdict} -> {row.patched_verdict}"
+                    + f"   ({row.expectation})");
+            }
+            post = audit_counts();
+            print(f"  => {result.status}   target flipped={result.target_flipped}   "
+                + f"failures={result.failure_count}");
+            if not result.accepted {
+                print(f"  => first invalid control that escapes: {result.first_escaped_control}");
+                print(f"  => {result.rejected_because}");
+            }
+            print(f"  => authoritative {result.patch_id} target param_days still "
+                + f"{result.authoritative_param_days}");
+            print(f"  => audit Outcome nodes: {pre.outcomes} -> {post.outcomes} "
+                + "(14 dry-run evaluations wrote none)");
+
+            sealed = freeze_proposal(patch_id);
+            if sealed.frozen {
+                print(f"  => FROZEN {sealed.proposal_id}  sha256 = {sealed.sha256}");
+            } else {
+                print(f"  => not frozen: {sealed.note}");
+            }
+            key = reveal_answer_key(patch_id);
+            if key.unlocked {
+                print(f"  => ANSWER KEY {key.citation} ({key.published_on}): "
+                    + f"{key.amended_param_days} days via {key.amended_paragraph}");
+                print(f"     proposed {key.proposed_param_days} on {key.proposed_clause_id} "
+                    + f"({key.proposed_paragraph}), origin {key.proposal_origin}");
+                print(f"     parameter={key.parameter_match}  "
+                    + f"eligibility_mechanism={key.eligibility_mechanism_match}  "
+                    + f"codification={key.codification_match}  "
+                    + f"temporal_scope={key.temporal_scope_match}  "
+                    + f"=> scope_match={key.scope_match}");
+                for line in key.matched {
+                    print(f"     MATCH  {line}");
+                }
+                for line in key.missed {
+                    print(f"     MISS   {line}");
+                }
+                print(f"     claim: {key.claim_label}   blinding: {key.blinding_mode}");
+            } else {
+                print(f"  => answer key LOCKED: {key.lock_reason}");
+            }
+        }
+    }
+
+    print("");
+    final = audit_counts();
+    print(f"--- AUDIT LEDGER: outcomes={final.outcomes}  attempts={final.attempts}  "
+        + f"findings={final.findings}  patches={final.patches}  "
+        + f"frozen={final.frozen_proposals}");
 }
