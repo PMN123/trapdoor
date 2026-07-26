@@ -1,125 +1,134 @@
-@scope (.trapdoor-demo) {
-.panel {
-  background: #111820;
-  border: 1px solid #2e3b49;
-  border-radius: 14px;
-  color: #f4f8fb;
-  min-width: 0;
-  overflow: hidden;
+@scope (.matrix-panel) {
+.matrix-count {
+  background: #0d2018;
+  border: 1px solid #45a87a;
+  border-radius: 999px;
+  color: #6ee7a8;
+  font-size: 22px;
+  font-weight: 1000;
+  padding: 2px 14px;
+  white-space: nowrap;
 }
 
-.matrix-panel {
-  padding: 18px;
+/* No count exists yet - do not dress an absence up as a score. */
+.matrix-count.unknown {
+  background: #141c24;
+  border: 1px dashed #55646f;
+  color: #93a3b1;
 }
 
-.panel-heading {
-  align-items: flex-start;
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 9px;
-}
-
-.eyebrow {
-  color: #83b6d8;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  margin: 0 0 3px;
-}
-
-.panel-heading h2 {
-  font-size: 25px;
-  line-height: 1;
+.matrix-caption {
+  color: #a9bccb;
+  font-size: 14px;
   margin: 0;
 }
 
-.matrix-count {
-  color: #7de4b2;
-  font-size: 13px;
-  font-weight: 950;
-}
-
 .table-wrap {
-  overflow: hidden;
+  min-height: 0;
+  overflow: auto;
 }
 
 table {
   border-collapse: collapse;
-  table-layout: fixed;
   width: 100%;
 }
 
-th {
-  border-bottom: 1px solid #40505e;
-  color: #91a9ba;
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  padding: 5px 6px 7px;
+thead th {
+  background: #0a1119;
+  color: #7f93a3;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  padding: 4px 8px;
+  position: sticky;
   text-align: left;
-  text-transform: uppercase;
+  top: 0;
 }
 
-th:first-child {
-  width: 50%;
+tbody tr {
+  border-top: 1px solid #26323d;
 }
 
-td {
-  border-bottom: 1px solid #25313c;
-  font-size: 11px;
-  padding: 6px;
+tbody td {
+  padding: 6px 8px;
   vertical-align: middle;
 }
 
-tr:last-child td {
-  border-bottom: 0;
+tbody td strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 0.02em;
 }
 
-td:first-child strong {
-  color: #ddecf7;
-  display: inline-block;
-  font-size: 11px;
-  margin-right: 7px;
+tbody td span {
+  color: #c3d3df;
+  display: block;
+  font-size: 15px;
+  line-height: 1.2;
 }
 
-td:first-child span {
-  color: #aebdca;
+tbody td em {
+  color: #7f93a3;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: 0.06em;
 }
 
-td small {
-  color: #8c9ca8;
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 800;
-  margin-left: 5px;
-}
-
-.verdict,
-.locked-result {
-  border-radius: 4px;
-  display: inline-block;
-  font-size: 9px;
-  font-weight: 950;
-  letter-spacing: 0.03em;
-  padding: 3px 5px;
+.verdict {
+  border-radius: 6px;
+  display: inline-block !important;
+  font-size: 18px !important;
+  font-weight: 1000;
+  padding: 2px 10px;
 }
 
 .eligible {
-  background: #12392a;
-  color: #66e1a8;
+  background: #0d2018;
+  border: 1px solid #45a87a;
+  color: #6ee7a8 !important;
 }
 
 .denied {
-  background: #41151b;
-  color: #ff8290;
+  background: #2a1114;
+  border: 1px solid #8d3b42;
+  color: #ff9a8b !important;
 }
 
 .review {
-  background: #3d300f;
-  color: #f6cf6a;
+  background: #3a2d10;
+  border: 1px solid #c39534;
+  color: #ffd479 !important;
 }
 
 .locked-result {
-  background: #212c36;
-  color: #8fa0ad;
+  border: 1px dashed #55646f;
+  border-radius: 6px;
+  color: #93a3b1 !important;
+  display: inline-block !important;
+  font-size: 18px !important;
+  font-weight: 900;
+  padding: 2px 10px;
+}
+
+tbody td small {
+  color: #dbe7ef;
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.trace-cell {
+  color: #8fa2b1 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+/* A row where the walker disagreed with the seeded expectation is the loudest
+   thing on the screen - that is a broken control, not a styling nicety. */
+.disagrees {
+  background: #2a1114;
+  outline: 2px solid #ff6b5e;
 }
 }
