@@ -12,8 +12,11 @@ key. `engine/answer_key.jac` is the only file in this repository allowed to
 name what actually happened, and nothing here imports it.
 """
 
+import hashlib;
+import from engine.ead_2022 { ensure_graph }
 import from engine.policy {
-    Applicant, ClauseCheck, ClauseStatus, Verdict
+    Applicant, Clause, ClauseCheck, ClauseStatus, Contains, Finding, Ledger,
+    PatchCandidate, PatchStatus, Patches, Stages, Verdict
 }
 
 # The seeded control pack lives in this book. The minimiser evaluates
@@ -175,4 +178,89 @@ def finding_summary(case_id: str, kept: int, dropped: int, reason: str) -> str {
         + f"work authorization: {reason} Of {kept + dropped} facts on the record, {kept} are "
         + f"load-bearing and {dropped} are not - removing any one of the {kept} ends the "
         + "violation, which is what makes this counterexample 1-minimal.";
+}
+
+# --------------------------------------------------------------------------
+# The two staged candidates.
+#
+# Both are built deterministically and staged STAGED. Neither is active on
+# creation, and nothing in this module can accept one - only the `Regress`
+# walker in main.jac may move a `PatchCandidate.status`.
+#
+# They differ in exactly one field, and that field is the whole demo:
+# `bypasses_predecessors`. The broad candidate hands the extension to any
+# pending renewal and waives the (d)(1) conditions on the way; the narrow one
+# retunes the (d)(3) cap and leaves all four earlier rungs standing.
+# --------------------------------------------------------------------------
+
+glob PROPOSED_EXTENSION_DAYS: int = 540;
+glob BROAD_PATCH_ID: str = "BROAD_UNCONDITIONAL_540";
+glob NARROW_PATCH_ID: str = "NARROW_ELIGIBLE_540";
+
+
+"""Stage both candidates against the (d)(3) clause. Idempotent."""
+def ensure_patches -> list[PatchCandidate] {
+    policy = ensure_graph();
+    ledgers = [root --> [?:Ledger]];
+    ledger = ledgers[0];
+    existing = [ledger ->:Stages:-> [?:PatchCandidate]];
+    if len(existing) > 0 {
+        return existing;
+    }
+
+    # Index rather than narrow: `Clause | None` does not survive an
+    # intervening statement on 0.34.6 (E1099 / E1097), and indexing a
+    # filtered list hands back a plain `Clause`.
+    ladder = [policy ->:Contains:-> [?:Clause]];
+    targets = [clause for clause in ladder if clause.test_key == "extension_window"];
+    if len(targets) == 0 {
+        return [];
+    }
+    target = targets[0];
+
+    made: list[PatchCandidate] = [];
+    made.append(PatchCandidate(
+        patch_id=BROAD_PATCH_ID,
+        target_clause_id=target.clause_id,
+        kind="BROAD_UNCONDITIONAL",
+        proposed_param_days=PROPOSED_EXTENSION_DAYS,
+        bypasses_predecessors=True,
+        proposed_text="An expiring Employment Authorization Document is automatically "
+            + f"extended for {PROPOSED_EXTENSION_DAYS} days whenever a request for renewal "
+            + "is pending, without regard to when the request was filed, the category it "
+            + "was filed under, or whether the class remains eligible.",
+        rationale="The blunt reading of the counterexample: nobody with a pending renewal "
+            + "should lose work authorization, so give every pending renewal the longer "
+            + "window and stop asking questions. Staged so the regression can show what "
+            + "that costs."
+    ));
+    made.append(PatchCandidate(
+        patch_id=NARROW_PATCH_ID,
+        target_clause_id=target.clause_id,
+        kind="NARROW_PARAM",
+        proposed_param_days=PROPOSED_EXTENSION_DAYS,
+        bypasses_predecessors=False,
+        proposed_text="Employment authorization automatically extended under paragraph "
+            + f"(d)(1) terminates on the earlier of up to {PROPOSED_EXTENSION_DAYS} days "
+            + "after the expiration date of the Employment Authorization Document, or the "
+            + "date USCIS denies the request for renewal.",
+        rationale="The minimised counterexample says the only load-bearing failure is the "
+            + "length of the (d)(3) cap: every (d)(1) condition was satisfied. So change "
+            + "the cap and nothing else - the timely-filing, same-category, continuing-"
+            + "eligibility and no-prerequisite-adjudication conditions all keep standing."
+    ));
+
+    for patch in made {
+        ledger +>:Stages:+> patch;
+        patch +>:Patches:+> target;
+    }
+    return made;
+}
+
+
+"""Every staged candidate, in creation order."""
+def staged_patches -> list[PatchCandidate] {
+    _ = ensure_patches();
+    ledgers = [root --> [?:Ledger]];
+    return [ledgers[0] ->:Stages:-> [?:PatchCandidate]];
 }

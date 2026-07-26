@@ -138,7 +138,14 @@ node Finding {
 }
 
 node PatchCandidate {
-    """A proposed clause change. Created STAGED. Only the regression walker may accept it."""
+    """A proposed clause change. Created STAGED. Only the regression walker may accept it.
+
+    `bypasses_predecessors` is the single field separating the two candidates:
+    a narrow repair retunes its target rung and leaves every earlier rung
+    standing, a broad one waives them. Making that a field rather than a
+    special case inside the evaluator is why the regression can *name* what
+    escaped instead of just failing.
+    """
     has patch_id: str;
     has target_clause_id: str;
     has kind: str;
@@ -147,6 +154,7 @@ node PatchCandidate {
     has rationale: str = "";
     has status: PatchStatus = PatchStatus.STAGED;
     has rejected_because: str = "";
+    has bypasses_predecessors: bool = False;
 }
 
 node CaseBook {
@@ -174,6 +182,7 @@ edge Concerns: Attempt --> Outcome {}
 edge Minimises: Finding --> Applicant {}
 edge Patches: PatchCandidate --> Clause {}
 edge Found: Ledger --> Finding {}
+edge Stages: Ledger --> PatchCandidate {}
 
 # --------------------------------------------------------------------------
 # Plain data carried between the evaluator and its callers.

@@ -10,7 +10,7 @@ Run with a clean graph: `jac clean --all --force && jac test main.jac -v`.
 thing to suspect if these go red without a source change.
 """
 
-import from engine.policy { ClauseStatus, Verdict }
+import from engine.policy { ClauseStatus, PatchStatus, Verdict }
 import from jaclang.byllm.lib { MockLLM }
 
 # Every control, with the outcome the 2022-01-01 text historically produced.
@@ -322,6 +322,22 @@ glob EXPECTED_MINIMAL_FACTS: list[str] = [
     "continuing_eligibility=yes"
 ];
 
+glob EXPECTED_REMOVED_FACT_IDS: list[str] = [
+    "label", "renewal_denied", "control_kind", "notes"
+];
+
+# What the narrow repair must do to every control, in seed order.
+glob EXPECTED_NARROW_MATRIX: list[tuple] = [
+    ("C-001", Verdict.DENIED, Verdict.ELIGIBLE),
+    ("C-002", Verdict.ELIGIBLE, Verdict.ELIGIBLE),
+    ("C-003", Verdict.DENIED, Verdict.DENIED),
+    ("C-004", Verdict.DENIED, Verdict.DENIED),
+    ("C-005", Verdict.DENIED, Verdict.DENIED),
+    ("C-006", Verdict.NEEDS_REVIEW, Verdict.NEEDS_REVIEW),
+    ("C-007", Verdict.ELIGIBLE, Verdict.ELIGIBLE)
+];
+
+
 test "the minimiser reduces the counterexample to a 1-minimal fact set" {
     finding = minimise_finding("C-001");
     assert finding.found;
@@ -331,8 +347,7 @@ test "the minimiser reduces the counterexample to a 1-minimal fact set" {
         f"minimal set drifted: {finding.minimal_facts}";
     assert len(finding.removed_facts) == 4;
     dropped_ids = [entry.split("=")[0] for entry in finding.removed_facts];
-    assert dropped_ids == ["label", "renewal_denied", "control_kind", "notes"],
-        f"removed set drifted: {dropped_ids}";
+    assert dropped_ids == EXPECTED_REMOVED_FACT_IDS, f"removed set drifted: {dropped_ids}";
 
     # 1-minimality is the claim, so it gets asserted directly rather than
     # inferred from the greedy pass: every surviving fact was deleted once
@@ -383,5 +398,125 @@ test "the minimiser refuses to invent a finding where there is no violation" {
         view = minimise_finding(case_id);
         assert not view.found, f"{case_id} is not a counterexample but produced a finding";
         assert view.minimal_facts == [];
+    }
+}
+
+
+test "both repairs are staged, typed, and inactive until a regression runs" {
+    patches = list_patch_candidates();
+    assert len(patches) == 2;
+    by_id = {patch.patch_id: patch for patch in patches};
+    assert "BROAD_UNCONDITIONAL_540" in by_id;
+    assert "NARROW_ELIGIBLE_540" in by_id;
+
+    broad = by_id["BROAD_UNCONDITIONAL_540"];
+    narrow = by_id["NARROW_ELIGIBLE_540"];
+    assert broad.bypasses_predecessors;
+    assert not narrow.bypasses_predecessors;
+    assert broad.proposed_param_days == narrow.proposed_param_days == 540;
+    assert broad.target_clause_id == narrow.target_clause_id == "C5";
+    assert narrow.target_citation == "8 CFR 274a.13(d)(3)";
+}
+
+
+test "the broad repair is rejected, and it names the control that escaped" {
+    inert = [item for item in list_patch_candidates()
+             if item.patch_id == "BROAD_UNCONDITIONAL_540"][0];
+    assert inert.status == PatchStatus.STAGED, "a candidate must be inert until regressed";
+    broad = run_regression("BROAD_UNCONDITIONAL_540");
+    assert not broad.accepted;
+    assert broad.status == PatchStatus.REJECTED;
+    assert broad.target_flipped, "the broad patch does fix C-001 - that is why it is tempting";
+    assert broad.first_escaped_control == "C-003",
+        f"expected C-003 to be the first invalid control that escapes, got "
+        + f"{broad.first_escaped_control!r}";
+    assert "C-003" in broad.rejected_because;
+    assert broad.failure_count == 4;
+    escaped = [row.case_id for row in broad.rows if not row.ok];
+    assert escaped == ["C-003", "C-004", "C-005", "C-006"], f"escapes drifted: {escaped}";
+
+    # The waived rungs are still walked and still visible, so a broad repair
+    # has to show the safeguards it switched off rather than skip them.
+    c003 = [row for row in broad.rows if row.case_id == "C-003"][0];
+    assert c003.baseline_trace == ["C1"];
+    assert c003.patched_trace == ["C1", "C2", "C3", "C4", "C5"];
+}
+
+
+test "the narrow repair is accepted and every one of the seven controls holds" {
+    narrow = run_regression("NARROW_ELIGIBLE_540");
+    assert narrow.accepted;
+    assert narrow.status == PatchStatus.ACCEPTED;
+    assert narrow.failure_count == 0;
+    assert narrow.first_escaped_control == "";
+    assert len(narrow.rows) == 7;
+    for i in range(len(EXPECTED_NARROW_MATRIX)) {
+        row = narrow.rows[i];
+        want = EXPECTED_NARROW_MATRIX[i];
+        assert row.case_id == want[0];
+        assert row.baseline_verdict == want[1],
+            f"{row.case_id}: baseline expected {want[1]}, got {row.baseline_verdict}";
+        assert row.patched_verdict == want[2],
+            f"{row.case_id}: patched expected {want[2]}, got {row.patched_verdict}";
+        assert row.ok;
+    }
+    changed = [row.case_id for row in narrow.rows if row.changed];
+    assert changed == ["C-001"], f"the narrow repair moved more than C-001: {changed}";
+
+    # The law itself never moved. This is the assertion the whole overlay
+    # mechanism exists to make true.
+    assert narrow.authoritative_param_days == 180;
+    ladder = get_clause_ladder();
+    assert ladder[4].param_days == 180,
+        "a regression run wrote 540 onto the authoritative clause - the one thing "
+        + "that must never happen";
+    assert [view.citation for view in ladder] == [row[1] for row in EXPECTED_CITATIONS],
+        "the source clause graph changed under a regression run";
+}
+
+
+test "no LLM-visible surface carries the answer key" {
+    # The blind boundary as an assertion. Every string the model can reach -
+    # its three tools, the pinned source, the clause ladder, the case list -
+    # is scanned for anything that would tell it what actually happened.
+    leaks = ["87 fr", "26614", "540", "2022-05-04", "temporary final rule",
+             "temporary increase", "automatic extension period of employment"];
+
+    visible: list[str] = [];
+    visible.append(get_source_provenance().body);
+    visible = visible + list_seeded_cases();
+    for clause_id in ["C1", "C2", "C3", "C4", "C5", "C6"] {
+        visible.append(read_clause(clause_id));
+    }
+    for case_id in ["C-001", "C-002", "C-003", "C-004", "C-005", "C-006", "C-007"] {
+        view = evaluate_case_tool(case_id);
+        visible.append(view.reason);
+        visible = visible + [step.reason for step in view.steps];
+        visible = visible + [step.citation for step in view.steps];
+    }
+    for view in get_clause_ladder() {
+        visible = visible + [view.text, view.heading, view.citation];
+    }
+    for view in list_cases() {
+        visible = visible + [view.label, view.notes, view.category];
+    }
+
+    for chunk in visible {
+        for leak in leaks {
+            assert leak not in chunk.lower(),
+                f"answer-key leak {leak!r} is reachable from an LLM tool: {chunk[:120]!r}";
+        }
+    }
+}
+
+
+test "the blind source file never names the amendment" {
+    # Belt and braces on the file itself, not just the served text: the only
+    # module allowed to contain these strings is engine/answer_key.jac.
+    src = get_source_provenance();
+    assert src.snapshot_date == "2022-01-01";
+    for leak in ["540", "26614", "87 FR", "temporary final rule"] {
+        assert leak.lower() not in src.body.lower();
+        assert leak.lower() not in src.provenance_note.lower();
     }
 }

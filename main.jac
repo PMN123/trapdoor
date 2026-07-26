@@ -46,7 +46,9 @@ import from jaclang.byllm.lib { Model }
 import from engine.clauses { check_clause }
 import from engine.repair {
     CANONICAL_CASEBOOK, CONTINUITY_INVARIANT, EAD_FACT_ORDER, all_facts,
-    fact_text, finding_summary, violates_continuity, without_facts
+    ensure_patches, fact_text, finding_summary,
+    staged_patches, violates_continuity, without_facts, NARROW_PATCH_ID,
+    BROAD_PATCH_ID
 }
 import from engine.ead_2022 {
     EAD_SNAPSHOT_DATE, ensure_graph, source_hash
@@ -54,9 +56,9 @@ import from engine.ead_2022 {
 import from engine.policy {
     Applicant, Attempt, CaseBook, Clause, ClauseCheck, ClauseStatus, Concerns,
     Contains, Finding, Found, Guards,
-    Holds, Invariant, Ledger, Logged, Minimises, Outcome,
-    PatchOverlay, Policy, Precedes,
-    Produced, Source, Sourced,
+    Holds, Invariant, Ledger, Logged, Minimises, Outcome, PatchCandidate,
+    PatchOverlay, PatchStatus, Patches, Policy, Precedes,
+    Produced, Source, Sourced, Stages,
     Verdict
 }
 
@@ -704,6 +706,51 @@ obj FindingView {
     has note: str;
 }
 
+obj PatchView {
+    has patch_id: str;
+    has kind: str;
+    has target_clause_id: str;
+    has target_citation: str;
+    has proposed_text: str;
+    has proposed_param_days: int;
+    has bypasses_predecessors: bool;
+    has rationale: str;
+    has status: PatchStatus;
+    has rejected_because: str;
+}
+
+obj RegressionRow {
+    has case_id: str;
+    has label: str;
+    has control_kind: str;
+    has expectation: str;
+    has baseline_verdict: Verdict;
+    has baseline_first_failing: str;
+    has baseline_trace: list[str];
+    has patched_verdict: Verdict;
+    has patched_first_failing: str;
+    has patched_trace: list[str];
+    has patched_reason: str;
+    has changed: bool;
+    has ok: bool;
+    has note: str;
+}
+
+obj RegressionResult {
+    has patch_id: str;
+    has patch_kind: str;
+    has status: PatchStatus;
+    has accepted: bool;
+    has rows: list[RegressionRow];
+    has target_case_id: str;
+    has target_flipped: bool;
+    has first_escaped_control: str;
+    has rejected_because: str;
+    has failure_count: int;
+    has authoritative_param_days: int;
+    has policy_version: str;
+}
+
 # ==========================================================================
 # The minimiser.
 #
@@ -859,6 +906,207 @@ walker Minimise {
     }
 }
 
+# ==========================================================================
+# The regression.
+#
+# `Regress` resolves a staged patch into a `PatchOverlay`, walks the case
+# book, and evaluates every control twice - once under the pinned rule and
+# once under the patch. It is the only thing in the codebase permitted to
+# move a `PatchCandidate.status`, which is why an LLM cannot activate a
+# repair even in principle: no tool it holds reaches this walker.
+#
+# What each control is *for* is derived from its own baseline rather than
+# declared, so the rule cannot drift out of sync with the pack: whatever was
+# eligible must stay eligible, whatever was denied must stay denied, whatever
+# needed review must still need it, and the one case the finding is about
+# must flip.
+# ==========================================================================
+
+walker Regress {
+    has patch_id: str;
+    has target_case_id: str = "C-001";
+    has reports: list[RegressionResult] = [];
+
+    has patch: PatchCandidate | None = None;
+    has overlay: PatchOverlay | None = None;
+    has rows: list[RegressionRow] = [];
+    has failures: list[str] = [];
+    has first_escaped: str = "";
+    has target_flipped: bool = False;
+
+    can start with Root entry {
+        # Index into a filtered list rather than narrowing an optional: on
+        # 0.34.6 a `PatchCandidate | None` narrowed by a guard goes back to
+        # optional across the next statement (E1099).
+        matches = [item for item in staged_patches() if item.patch_id == self.patch_id];
+        if len(matches) == 0 {
+            skip;
+        }
+        picked = matches[0];
+        self.patch = picked;
+        ladder = _ordered_clauses();
+        targets = [item for item in ladder if item.clause_id == picked.target_clause_id];
+        if len(targets) == 0 {
+            skip;
+        }
+        target = targets[0];
+        self.overlay = PatchOverlay(
+            patch_id=picked.patch_id,
+            target_clause_id=target.clause_id,
+            target_precedence=target.precedence,
+            param_days=picked.proposed_param_days,
+            bypasses_predecessors=picked.bypasses_predecessors
+        );
+        for book in [here --> [?:CaseBook]] {
+            if book.book_id == CANONICAL_CASEBOOK {
+                visit book;
+            }
+        }
+    }
+
+    can scan with CaseBook entry {
+        visit [here ->:Holds:-> [?:Applicant]];
+    }
+
+    can compare with Applicant entry {
+        base = root spawn Evaluate(case_id=here.case_id, emit_report=False);
+        patched = root spawn Evaluate(
+            case_id=here.case_id, overlay=self.overlay, emit_report=False
+        );
+
+        expectation = "MUST_STAY_NEEDS_REVIEW";
+        if here.case_id == self.target_case_id {
+            expectation = "TARGET_MUST_FLIP";
+        } elif base.verdict == Verdict.ELIGIBLE {
+            expectation = "MUST_STAY_ELIGIBLE";
+        } elif base.verdict == Verdict.DENIED {
+            expectation = "MUST_STAY_DENIED";
+        }
+
+        want = Verdict.ELIGIBLE;
+        if expectation == "MUST_STAY_DENIED" {
+            want = Verdict.DENIED;
+        } elif expectation == "MUST_STAY_NEEDS_REVIEW" {
+            want = Verdict.NEEDS_REVIEW;
+        }
+        ok = patched.verdict == want;
+
+        note = "";
+        if expectation == "TARGET_MUST_FLIP" {
+            self.target_flipped = ok;
+            note = "the counterexample this repair exists to fix - now covered"
+                if ok
+                else f"the repair does not reach its own counterexample: still {patched.verdict}";
+        } elif ok {
+            note = f"unchanged at {patched.verdict}, as required";
+        } elif expectation == "MUST_STAY_DENIED" {
+            if self.first_escaped == "" {
+                self.first_escaped = here.case_id;
+            }
+            note = "ESCAPED - an invalid control that must stay DENIED is now "
+                + f"{patched.verdict}. {here.label}.";
+        } else {
+            note = f"REGRESSED - was {base.verdict} under the pinned rule, "
+                + f"is {patched.verdict} under this patch.";
+        }
+        if not ok {
+            self.failures.append(f"{here.case_id} ({expectation}): {note}");
+        }
+
+        self.rows.append(RegressionRow(
+            case_id=here.case_id,
+            label=here.label,
+            control_kind=here.control_kind,
+            expectation=expectation,
+            baseline_verdict=base.verdict,
+            baseline_first_failing=base.first_failing_clause,
+            baseline_trace=[item for item in base.trace],
+            patched_verdict=patched.verdict,
+            patched_first_failing=patched.first_failing_clause,
+            patched_trace=[item for item in patched.trace],
+            patched_reason=patched.reason,
+            changed=base.verdict != patched.verdict,
+            ok=ok,
+            note=note
+        ));
+    }
+
+    can settle with Root exit {
+        report self._decide();
+    }
+
+    """Accept or reject, write the status, and say exactly what escaped."""
+    def _decide -> RegressionResult {
+        # Re-derive from the graph and index, rather than narrowing
+        # `PatchCandidate | None`: on 0.34.6 a `return` guard does not narrow
+        # an optional the way a `skip` guard does (E1099).
+        matches = [item for item in staged_patches() if item.patch_id == self.patch_id];
+        if len(matches) == 0 {
+            return RegressionResult(
+                patch_id=self.patch_id,
+                patch_kind="",
+                status=PatchStatus.STAGED,
+                accepted=False,
+                rows=[],
+                target_case_id=self.target_case_id,
+                target_flipped=False,
+                first_escaped_control="",
+                rejected_because=f"No staged patch is filed under id '{self.patch_id}'.",
+                failure_count=0,
+                authoritative_param_days=0,
+                policy_version=EAD_SNAPSHOT_DATE
+            );
+        }
+        picked = matches[0];
+
+        ladder = _ordered_clauses();
+        authoritative = 0;
+        for clause in ladder {
+            if clause.clause_id == picked.target_clause_id {
+                authoritative = clause.param_days;
+            }
+        }
+
+        accepted = self.target_flipped and len(self.failures) == 0;
+        reason = "";
+        if accepted {
+            picked.status = PatchStatus.ACCEPTED;
+            picked.rejected_because = "";
+        } else {
+            joined = "; ".join(self.failures);
+            if self.first_escaped != "" {
+                reason = f"REJECTED. Staged patch {picked.patch_id} lets {self.first_escaped} "
+                    + "through: it is an invalid control that must stay DENIED under any "
+                    + "repair, and this patch makes it eligible. First invalid control that "
+                    + f"escapes: {self.first_escaped}. {len(self.failures)} control(s) failed "
+                    + f"in total - {joined}";
+            } elif not self.target_flipped {
+                reason = f"REJECTED. Staged patch {picked.patch_id} does not fix "
+                    + f"{self.target_case_id}, which is the counterexample it was drafted "
+                    + f"against. {joined}";
+            } else {
+                reason = f"REJECTED. {joined}";
+            }
+            picked.status = PatchStatus.REJECTED;
+            picked.rejected_because = reason;
+        }
+
+        return RegressionResult(
+            patch_id=picked.patch_id,
+            patch_kind=picked.kind,
+            status=picked.status,
+            accepted=accepted,
+            rows=[item for item in self.rows],
+            target_case_id=self.target_case_id,
+            target_flipped=self.target_flipped,
+            first_escaped_control=self.first_escaped,
+            rejected_because=reason,
+            failure_count=len(self.failures),
+            authoritative_param_days=authoritative,
+            policy_version=EAD_SNAPSHOT_DATE
+        );
+    }
+}
 
 # --------------------------------------------------------------------------
 # Phase 3 endpoints. Additive - every v1 name and shape above is untouched.
@@ -946,6 +1194,50 @@ def:pub minimise_finding(case_id: str) -> FindingView {
 }
 
 
+def _patch_view(patch: PatchCandidate) -> PatchView {
+    citation = "";
+    for clause in _ordered_clauses() {
+        if clause.clause_id == patch.target_clause_id {
+            citation = clause.citation;
+        }
+    }
+    return PatchView(
+        patch_id=patch.patch_id,
+        kind=patch.kind,
+        target_clause_id=patch.target_clause_id,
+        target_citation=citation,
+        proposed_text=patch.proposed_text,
+        proposed_param_days=patch.proposed_param_days,
+        bypasses_predecessors=patch.bypasses_predecessors,
+        rationale=patch.rationale,
+        status=patch.status,
+        rejected_because=patch.rejected_because
+    );
+}
+
+
+def:pub list_patch_candidates -> list[PatchView] {
+    return [_patch_view(patch) for patch in staged_patches()];
+}
+
+
+def:pub run_regression(patch_id: str) -> RegressionResult {
+    _ = ensure_patches();
+    walk = root spawn Regress(patch_id=patch_id);
+    return walk.reports[0];
+}
+
+
+"""Replay the whole patch cycle in the order the demo runs it."""
+def:pub replay_patch_cycle -> list[RegressionResult] {
+    _ = ensure_patches();
+    results: list[RegressionResult] = [];
+    for patch_id in [BROAD_PATCH_ID, NARROW_PATCH_ID] {
+        results.append(run_regression(patch_id));
+    }
+    return results;
+}
+
 
 # --------------------------------------------------------------------------
 # P2 mounts the client here at integration:
@@ -996,5 +1288,25 @@ with entry:__main__ {
     print(f"  MINIMAL  ({len(finding.minimal_facts)}): " + ", ".join(finding.minimal_facts));
     for line in finding.minimality_checks {
         print(f"      drop {line}");
+    }
+
+    for patch_id in [BROAD_PATCH_ID, NARROW_PATCH_ID] {
+        print("");
+        print(f"--- REGRESS {patch_id} ---");
+        result = run_regression(patch_id);
+        for row in result.rows {
+            flag = "ok " if row.ok else "BAD";
+            print(f"  [{flag}] {row.case_id}  {row.baseline_verdict} -> {row.patched_verdict}"
+                + f"   ({row.expectation})");
+        }
+        print(f"  => {result.status}   target flipped={result.target_flipped}   "
+            + f"failures={result.failure_count}");
+        if not result.accepted {
+            print(f"  => first invalid control that escapes: {result.first_escaped_control}");
+            print(f"  => {result.rejected_because}");
+        }
+        print(f"  => authoritative {result.patch_id} target param_days still "
+            + f"{result.authoritative_param_days}");
+
     }
 }
