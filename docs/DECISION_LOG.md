@@ -30,7 +30,7 @@ preloaded answer material, lands a production client mount with P1, and proves t
 **source-blind**, not training-cutoff-blind. Until codification and the temporary window are graded,
 call the result a partial mechanism/parameter match, not “the agency made the same repair.”
 
-Full findings, commands, and both verbatim follow-up prompts: `docs/BUILD_LOG_2026-07-26.md` R005.
+Full findings, commands, and both verbatim follow-up prompts: `docs/BUILD_LOG_2026-07-26.md` R007.
 
 ---
 
