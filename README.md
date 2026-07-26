@@ -41,7 +41,8 @@ Built by a two-person team at JacHacks SF, 26 July 2026.
 
 **Presenting it**
 
-11. [`docs/strategy/TRACK_DECISION.md`](docs/strategy/TRACK_DECISION.md) — **which track and why.** Agentic AI by default, confirmed at 5:00 PM
+11. [`docs/strategy/RUBRIC.md`](docs/strategy/RUBRIC.md) — **the official rubric, the self-scorecard, and the gaps.** Supersedes every scoring assumption in this repo. Read before the other two.
+12. [`docs/strategy/TRACK_DECISION.md`](docs/strategy/TRACK_DECISION.md) — **which track and why.** Agentic AI by default, confirmed at 5:00 PM
 12. [`docs/strategy/DEMO_AND_PITCH.md`](docs/strategy/DEMO_AND_PITCH.md) — click path, scripts, Q&A, failure choreography
 13. [`docs/strategy/DEVPOST_DRAFT.md`](docs/strategy/DEVPOST_DRAFT.md) — submission copy
 14. [`docs/strategy/JUDGE_QA.md`](docs/strategy/JUDGE_QA.md) — anticipated questions
@@ -94,6 +95,20 @@ regulation; [Federal Register API](https://www.federalregister.gov/developers/do
 for the answer key.
 
 ---
+
+## Where Jac runs
+
+> Judges score **Use of Jac at 40%** and are told to *"point to it in your repo or your demo, don't
+> just say it."* This section is that pointer. **Fill in the line numbers before submitting** — a
+> judge should land on real code in five seconds, not scroll.
+
+| What | Where | Why it's Jac doing real work |
+|---|---|---|
+| The policy **is** a graph | `main.jac` — `Clause`, `EvidenceType`, `Invariant` nodes | No database, no ORM. Clauses and evidence are nodes; `REQUIRES` / `SATISFIED_BY` / `TOLLS` edges carry the rule semantics. |
+| Decisions **are** walkers | `main.jac` — `Evaluate`, `CheckInvariants`, `Minimise`, `Regress` | Walkers traverse the clause graph and build an ordered, auditable trace in place. Same input, same trace. |
+| The agent loop | `main.jac` — `red_team(...) by llm(tools=[...])` | A real planning loop with tools over graph state, not a single completion call. **No hand-written prompt string exists in this repo.** |
+| Persistent memory | `Attempt` / `Outcome` nodes on `root` | Every red-team iteration persists, so the agent reasons over what it already tried. |
+| The UI | `*.cl.jac` | jac-client. There is no TypeScript in this project. |
 
 ## Repository layout
 

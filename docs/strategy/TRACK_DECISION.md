@@ -4,6 +4,20 @@ Written 26 July, ~10:35, after the published track list confirmed the one-main-t
 
 **Decision: default to Agentic AI. Confirm or switch at 5:00 PM with real information.**
 
+> **Revised after the official rubric was released** (`RUBRIC.md`). Two premises below were wrong:
+>
+> 1. **"Depth of Agentic Behavior" is not a criterion — it does not exist.** The real rubric is the
+>    same four criteria for every track (Use of Jac 40%, Real-World Use Case 20%, Technical
+>    Execution 20%, Demo & Story 20%). Track selection changes the **comparison pool, not the
+>    scoring.** The rubric-fit argument for Agentic AI is therefore much weaker than the analysis
+>    below assumes, and the field-size argument for Social Impact is correspondingly stronger.
+> 2. **Best JacHammer is the Use-of-Jac prize**, not a jachammer.ai tool award — the rubric says the
+>    highest Use of Jac score wins it. It is now **selected**.
+>
+> What survives for Agentic AI: the higher prize ($2,000/$1,000 vs $1,500/$800), and that Trapdoor is
+> genuinely agentic so it will not look out of place. **The 5:00 PM decision point is now the primary
+> mechanism rather than a nicety — take it seriously and have P2 actually count the field.**
+
 ---
 
 ## The published structure
@@ -113,9 +127,12 @@ number, not the citation.
   that exists, and **the FAR and DFARS live in CFR Title 48 — the same eCFR API this project already
   ingests.** Point the ingester at a different title and the engine is unchanged. No invented weapons
   angle, nothing reskinned, one concrete extension a judge can verify.
-- **Best JacHammer** ($400) — **not selected** unless the project is actually built with
-  jachammer.ai. It is a tool-usage award; the deep-Jac craft award is Best Use of Jac. Earlier
-  revisions of `IDEA.md` conflated the two.
+- **Best JacHammer** ($400) — **selected.** The official rubric states that the highest Use of Jac
+  score also wins this award, which makes it a direct consequence of the 40% criterion rather than a
+  separate effort. The track page's alternative description ("use jachammer.ai to build and ship an
+  application") conflicts; the rubric is later and more specific, and **the action is identical under
+  either reading — maximise Use of Jac.** Worth one question to `#ask-an-organizer`, worth zero
+  build time.
 
 **Load-bearing test, applied before any claim:** if the feature backing a track claim could be
 removed without breaking the demo, the claim is decoration and does not get made.

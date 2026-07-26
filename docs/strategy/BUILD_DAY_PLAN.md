@@ -104,13 +104,21 @@ If you can do that once, you can do it four times for judges.
 
 Check the clock, not your optimism.
 
+**Reordered 26 July against the official rubric** (`RUBRIC.md`). The previous order cut the minimiser
+at 2:45 but UI polish only at 3:30 — that sacrificed a scoring component before a decorative one.
+Under the real rubric, UI polish costs almost nothing (Demo & Story asks whether the flow *runs*, not
+whether it's beautiful) while the minimiser carries both Technical Execution and Use of Jac.
+
 | At | If behind, cut |
 |---|---|
 | 12:00 | Bug B. One bug, flawless. |
-| 1:30 | The live agent loop → deterministic search over generated combinations. Keep generation, lose byLLM points. **Decide here, not at 4:00.** |
-| 2:45 | The minimiser. Show the raw counterexample. |
-| 3:30 | UI polish → plain styled panels, no animation. |
+| 1:30 | **UI polish → plain styled panels, no animation.** Cut this first; it is the cheapest thing on the board. |
+| 2:45 | The live agent loop → deterministic search over generated combinations. Keep generation. **Costs Use of Jac points — decide here, not at 4:00.** |
+| 3:30 | The minimiser. Show the raw counterexample. **Close to un-cuttable — it is the hard part the rubric asks about.** |
 | 4:00 | All model/network integration. Lock the happy path. |
+
+**Never cut the code beat.** Use of Jac is 40% and the rubric says *"point to it in your demo, don't
+just say it."* Forty seconds of `main.jac` on screen outscores any UI work you could do instead.
 
 **Never cut:** graph semantics and walkers, the live generation step, the rejected patch, the fraud
 regression, the fictional-data disclosure, the reset, the video, the submission.

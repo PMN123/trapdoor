@@ -128,7 +128,69 @@ Record this first. It is your safety asset — if the app dies at 7:30, this is 
 
 ---
 
-## Three-minute live pitch
+## Four-minute live pitch — rubric-structured, real law
+
+> **Rewritten 26 July against the official rubric** (`RUBRIC.md`). Two changes from the previous
+> version: it runs on **EAD real law**, which is the locked scope, and it contains a **dedicated code
+> beat**, because Use of Jac is 40% of the score and the rubric says *"point to it in your demo,
+> don't just say it."* The Bayhaven version below is retained as the ingestion-failure fallback.
+
+The rubric asks for three things in your four minutes, in this order: **(1) say who it's for and what
+breaks for them today, (2) run the core workflow live, (3) show where Jac runs.** This script is
+those three, in that order, with the evidence beat last.
+
+**0:00–0:35 — Who it's for, and what breaks today.** *(Criterion 02 — name a person, not a market)*
+
+> "This is a regulation writer at USCIS. Her job today is deciding whether a 180-day automatic
+> extension is long enough to cover a work-permit renewal. She ships it. Eighteen months later she
+> finds out it wasn't — from complaints, from people who filed on time, did everything right, and
+> lost the legal right to work while the agency sat on their paperwork.
+>
+> She had no way to test that rule before it governed anyone. Software gets unit tests. The rules
+> that decide whether you can legally hold a job don't."
+
+**0:35–2:30 — Run the core workflow. Live.** *(Criterion 04 — show, don't describe)*
+
+State the blinding **out loud, here, before anything runs**: "8 CFR 274a.13, snapshot January 2022,
+every amendment cross-reference stripped at ingest. It cannot see the future."
+
+Run the agent live. Narrate while it works: *"It's writing applicants nobody wrote in advance and
+running them through the rule as it stood in January 2022."* Land the continuity violation — someone
+filed on time, remains eligible, and loses work authorisation anyway while the renewal sits pending.
+Then: minimise → broad patch **rejected in red**, naming what slips through → narrow patch accepted →
+counts update deterministically.
+
+**Attempt live every time.** Cache is the fallback, not the plan — and if you fall back, say so.
+
+**2:30–3:15 — Show where Jac runs.** *(Criterion 01 — 40% of the score. Do not skip. Do not narrate this from the app.)*
+
+Open `main.jac` on screen. Two things, nothing else:
+
+1. **A walker traversing the graph** — `visit`, the edge filter, the ordered trace being built.
+   > "This is the evaluator. It walks the clause graph and leaves an auditable trace. There's no
+   > database and no ORM in this project — the graph *is* the policy, and the walker *is* the
+   > business logic."
+2. **The `by llm(tools=[...])` signature.**
+   > "And there is no hand-written prompt anywhere in this file. The type signature is the
+   > specification. The model proposes applicants and drafts repairs — it never decides eligibility
+   > and never approves its own patch. Deterministic walkers do both."
+
+**3:15–3:45 — Real evidence.** *(Criterion 04's 5-descriptor is "demoed with real evidence")*
+
+Put the published Federal Register amendment on screen **beside** the agent's proposal. Say almost
+nothing and let them read it.
+
+> "It proposed this in January 2022 without being allowed to see it. The agency published that."
+
+**3:45–4:00 — Close, then stop talking.**
+
+> "One rule, one repair, checked against what actually happened. Trapdoor: unit tests for rules that
+> govern people."
+
+**Do not add a roadmap sentence.** *"You're scored on what you show, not what you promise."* Every
+extension — other titles, other sectors, the hit rate — is a **Q&A answer**, not a pitch beat.
+
+<details><summary>Previous three-minute Bayhaven pitch — retained as the ingestion-failure fallback</summary>
 
 Build three minutes. Hold the fourth for questions — the format is published as four minutes but the
 rubric text says three, so this covers both.
@@ -162,6 +224,8 @@ proposes. Jac proves."
 **2:40–3:00 — Close.** "Today it's one fictional grant. The same primitive tests admissions rules,
 insurance protocols, or internal company policy before the edge cases become real people. Trapdoor:
 unit tests for rules that govern people."
+
+</details>
 
 ---
 

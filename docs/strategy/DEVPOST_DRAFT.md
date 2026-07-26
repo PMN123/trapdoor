@@ -115,8 +115,10 @@ memory across iterations, `by llm(tools=[...])` driving a real planning loop, an
   that exists, and **the FAR and DFARS live in CFR Title 48 — the same eCFR API this project already
   ingests.** Point the ingester at a different title and the engine is unchanged. That is the entire
   claim: no invented weapons angle, nothing reskinned, one concrete extension a judge can check.
-- **Best JacHammer** ($400) — **do not select unless the project is actually built with
-  jachammer.ai.** It is a tool-usage award; the deep-Jac craft award is Best Use of Jac.
+- **Best JacHammer** ($400) — **select.** The official rubric states the highest Use of Jac score
+  also wins this award, so it follows directly from the 40% criterion. (The track page describes it
+  instead as a jachammer.ai tool award; the rubric is later and more specific, and the required
+  action is the same either way.)
 
 Not selected: **Social Impact** and **Fintech/Open**. Only one main track is permitted, Agentic AI is
 both the highest prize and the closest fit, and Trapdoor's user is institutional (agency rulemakers,

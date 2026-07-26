@@ -208,15 +208,23 @@ mechanism.
 
 </details>
 
-**Naming correction, 26 July.** The deep-Jac craft award is **Best Use of Jac** ($400) — *"the team
-that hammers hardest on Jac."* **Best JacHammer** ($400) is a *different* award for shipping an
-application built with **jachammer.ai**, a tool this project does not use. Earlier revisions of this
-file conflated the two.
+**Superseded by the official rubric — see `RUBRIC.md`.** Both the advice and the award names below
+were wrong, and the correction inverts the guidance:
 
-The advice stands under the corrected name: do **not** state "optimize for Best Use of Jac" as the
-goal. It's $400, and chasing it pushes you toward language-feature tourism. Deep Jac use falls out of
-jac-client + walkers + `by llm(tools=)` for free, and the criterion that decides the $2,000 is Depth
-of Agentic Behavior.
+- **"Depth of Agentic Behavior" is not a criterion and never was.** The published rubric is four
+  criteria for every track: **Use of Jac 40%**, Real-World Use Case 20%, Technical Execution 20%,
+  Demo & Story 20%.
+- **Use of Jac is worth double any other criterion, and scoring below 3 on it disqualifies the
+  project from every track and every prize.** It is not a $400 side quest — it is the single largest
+  determinant of the $2,000.
+- **The highest Use of Jac score also wins Best JacHammer**, per the rubric. (The track page
+  describes JacHammer as a jachammer.ai tool award instead; the rubric is later and more specific,
+  and the action is the same under either reading.)
+
+So: deep Jac use is no longer something to avoid chasing. It **is** the goal — with the caveat that
+the rubric rewards Jac doing *real work at the center of the product*, not language-feature tourism.
+Trapdoor already satisfies that; the remaining task is to **show it on screen**, which is now a
+scripted beat in `DEMO_AND_PITCH.md`.
 
 ---
 
