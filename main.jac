@@ -50,7 +50,8 @@ import from engine.ead_2022 {
 import from engine.policy {
     Applicant, Attempt, CaseBook, Clause, ClauseCheck, ClauseStatus, Concerns,
     Contains, Guards,
-    Holds, Invariant, Ledger, Logged, Outcome, Policy, Precedes, Produced,
+    Holds, Invariant, Ledger, Logged, Outcome, PatchOverlay, Policy, Precedes,
+    Produced,
     Source, Sourced,
     Verdict
 }
@@ -148,6 +149,25 @@ walker Evaluate {
     has policy_version: str = EAD_SNAPSHOT_DATE;
     has reports: list[Outcome] = [];
 
+    # --- Phase 3 additions. All four default to the Phase 1 behaviour, so
+    # --- every existing caller and every existing test is untouched.
+    #
+    # `override_subject` evaluates an applicant record that is NOT in the
+    # graph. The minimiser needs it: it deletes one fact at a time from a
+    # detached copy of the applicant, and a detached node is unreachable from
+    # root, so `list_cases()` and the control pack never see the probes.
+    has override_subject: Applicant | None = None;
+    # `overlay` runs the ladder under a staged patch. See `PatchOverlay`.
+    has overlay: PatchOverlay | None = None;
+    # Verified on 0.34.6: a nested `root spawn` leaves the INNER walker's own
+    # `.reports` empty and appends its reported values to the OUTER walker's
+    # report list instead - which would drop `Outcome` objects into
+    # `Regress.reports: list[RegressionResult]`. Nested callers therefore
+    # spawn with `emit_report=False` and read `.outcome` and the other `has`
+    # fields directly, which is the documented pattern anyway.
+    has emit_report: bool = True;
+    has outcome: Outcome | None = None;
+
     has applicant: Applicant | None = None;
     has steps: list[ClauseCheck] = [];
     has trace: list[str] = [];
@@ -156,10 +176,14 @@ walker Evaluate {
     has reason: str = "";
 
     can locate_case with Root entry {
-        for book in [here --> [?:CaseBook]] {
-            for candidate in [book ->:Holds:-> [?:Applicant]] {
-                if candidate.case_id == self.case_id {
-                    self.applicant = candidate;
+        if self.override_subject is not None {
+            self.applicant = self.override_subject;
+        } else {
+            for book in [here --> [?:CaseBook]] {
+                for candidate in [book ->:Holds:-> [?:Applicant]] {
+                    if candidate.case_id == self.case_id {
+                        self.applicant = candidate;
+                    }
                 }
             }
         }
@@ -188,7 +212,7 @@ walker Evaluate {
         if subject is None {
             skip;
         }
-        check = check_clause(here, subject, here.param_days);
+        check = self._apply(here, subject);
         self.trace.append(here.clause_id);
         self.steps.append(check);
 
@@ -211,7 +235,41 @@ walker Evaluate {
             self.reason = f"All {len(self.trace)} clauses of {EAD_CITATION_SHORT} are "
                 + f"satisfied as of {subject.as_of}.";
         }
-        report self._persist();
+        persisted = self._persist();
+        self.outcome = persisted;
+        if self.emit_report {
+            report persisted;
+        }
+    }
+
+    """Test one rung, through the staged overlay when there is one.
+
+    The authoritative `Clause` node is read, never written. A patch can do
+    exactly two things here - substitute the target rung's parameter, or waive
+    a rung that sits earlier in the ladder than the target - and both last
+    only for this traversal. A waived rung is still visited and still lands in
+    the trace, marked PATCH_BYPASS, so a broad repair shows the safeguards it
+    switched off rather than quietly skipping them.
+    """
+    def _apply(clause: Clause, subject: Applicant) -> ClauseCheck {
+        ov = self.overlay;
+        if ov is None {
+            return check_clause(clause, subject, clause.param_days);
+        }
+        if ov.bypasses_predecessors and clause.precedence < ov.target_precedence {
+            return ClauseCheck(
+                clause_id=clause.clause_id,
+                status=ClauseStatus.PASS,
+                code="PATCH_BYPASS",
+                reason=f"Waived by staged patch {ov.patch_id}: this safeguard is not "
+                    + "evaluated under the proposed text."
+            );
+        }
+        days = clause.param_days;
+        if clause.clause_id == ov.target_clause_id and ov.param_days >= 0 {
+            days = ov.param_days;
+        }
+        return check_clause(clause, subject, days);
     }
 
     def _persist -> Outcome {

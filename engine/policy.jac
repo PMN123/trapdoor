@@ -168,6 +168,23 @@ edge Patches: PatchCandidate --> Clause {}
 # Plain data carried between the evaluator and its callers.
 # --------------------------------------------------------------------------
 
+obj PatchOverlay {
+    """A staged patch's effect, carried by the evaluator for one traversal.
+
+    This is the mechanism that stops a proposal from touching the law. The
+    walker still reads the authoritative `Clause` node for everything; the
+    overlay may only substitute that rung's parameter, or waive a rung that
+    sits earlier in the ladder than the rung the patch targets. Both are
+    scoped to a single traversal and neither is ever written back, which is
+    why `C5.param_days` is still 180 after a regression run.
+    """
+    has patch_id: str = "";
+    has target_clause_id: str = "";
+    has target_precedence: int = 0;
+    has param_days: int = -1;
+    has bypasses_predecessors: bool = False;
+}
+
 obj ClauseCheck {
     has clause_id: str;
     has status: ClauseStatus;
