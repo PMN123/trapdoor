@@ -434,40 +434,72 @@ def staged_patches -> list[PatchCandidate] {
 """The exact bytes the proposal hash is taken over.
 
 Field-labelled and newline-separated, so it is readable on screen and so two
-different proposals cannot collide by reordering. It carries the finding the
-repair answers, the evidence behind it, the clause it amends, the kind of
-change, the proposed text, the proposed parameter and where the proposal came
-from - move any one of those and the hash moves with it.
+different proposals cannot collide by reordering.
+
+**v3 seals whole records, not a chosen subset.** Every field of the `Finding`,
+every field of the target `Clause`, and every field of the `PatchCandidate`
+except the seal itself is in here. v2 sealed nineteen fields picked by hand,
+and the ones it left out were not harmless: `Clause.test_key` is read live by
+`reveal_answer_key` and decides the answer key's `same_subject` grade, so
+editing it after the freeze moved the reported comparison without moving the
+digest. `PatchCandidate.finding_id` carries the patch-to-counterexample
+association and `PatchCandidate.rationale` carries the model's stated reasoning
+- both are claims the screen makes about a sealed proposal, and neither was
+covered. Rather than extend the hand-picked list again, the rule is now
+structural: if a field is on one of the three records, it is sealed.
+
+Deliberately still absent: the `FrozenProposal` node's own fields. A seal
+cannot cover itself.
 
 `patch_origin` is in here on purpose. A run in which the model stalled and the
 cached candidate shipped hashes differently from a run the model drafted, so
 "the model proposed this" is a claim the digest can be checked against rather
-than a caption anyone can add afterwards. `finding_one_minimal` and
-`finding_evaluations` are here for the same reason: they seal *how completely*
-the counterexample was reduced, not just what survived it.
+than a caption anyone can add afterwards. `finding_one_minimal`,
+`finding_evaluations`, `removal_order` and `minimality_checks` are here for the
+same reason: they seal *how completely* the counterexample was reduced and the
+proof of it, not just what survived.
 """
 def canonical_payload(finding: Finding, clause: Clause, patch: PatchCandidate) -> str {
     facts = " | ".join(finding.minimal_facts);
-    return "trapdoor/proposal/v2\n"
+    original = " | ".join(finding.original_facts);
+    removed = " | ".join(finding.removed_facts);
+    order = " | ".join(finding.removal_order);
+    checks = " | ".join(finding.minimality_checks);
+    return "trapdoor/proposal/v3\n"
         + f"finding_id: {finding.finding_id}\n"
         + f"finding_case_id: {finding.case_id}\n"
         + f"violated_invariant: {finding.violated_invariant}\n"
         + f"finding_first_failing_clause: {finding.first_failing_clause}\n"
         + f"finding_one_minimal: {finding.one_minimal}\n"
         + f"finding_evaluations: {finding.evaluations}\n"
+        + f"finding_summary: {finding.summary}\n"
+        + f"original_facts: {original}\n"
+        + f"removed_facts: {removed}\n"
+        + f"removal_order: {order}\n"
         + f"minimal_facts: {facts}\n"
+        + f"minimality_checks: {checks}\n"
         + f"target_clause_id: {clause.clause_id}\n"
         + f"target_clause_citation: {clause.citation}\n"
+        + f"target_clause_heading: {clause.heading}\n"
+        + f"target_clause_precedence: {clause.precedence}\n"
+        + f"target_clause_test_key: {clause.test_key}\n"
         + f"target_clause_param_days: {clause.param_days}\n"
+        + f"target_clause_fail_verdict: {clause.fail_verdict}\n"
+        + f"target_clause_text: {clause.text}\n"
         + f"patch_id: {patch.patch_id}\n"
         + f"patch_kind: {patch.kind}\n"
         + f"patch_origin: {patch.origin}\n"
+        + f"patch_status: {patch.status}\n"
+        + f"patch_finding_id: {patch.finding_id}\n"
+        + f"patch_derived_from_patch_id: {patch.derived_from_patch_id}\n"
         + f"patch_bypasses_predecessors: {patch.bypasses_predecessors}\n"
         + f"patch_is_temporary: {patch.is_temporary}\n"
         + f"patch_filing_window: {patch.filing_window}\n"
         + f"patch_resumes_lapsed: {patch.resumes_lapsed_authorizations}\n"
+        + f"patch_rejected_because: {patch.rejected_because}\n"
         + f"proposed_param_days: {patch.proposed_param_days}\n"
-        + f"proposed_text: {patch.proposed_text}\n";
+        + f"proposed_text: {patch.proposed_text}\n"
+        + f"patch_rationale: {patch.rationale}\n";
 }
 
 

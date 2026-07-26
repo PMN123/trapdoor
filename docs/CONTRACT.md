@@ -441,10 +441,25 @@ a completed 1-minimal counterexample. Beyond that there are exactly three outcom
 | sealed, data unchanged | returns the **existing** receipt, identical `sha256` — idempotent |
 | sealed, data changed | **`frozen=false`**, `note` starts `REFUSED` and names both digests; the stored receipt is **not** overwritten |
 
-The digest covers the finding, how completely it was minimised, the target clause, the patch kind,
-its **origin**, the proposed text and the proposed parameter. It is a commitment to one specific
-proposal, **not a constant** — a different drafted parameter is a different proposal and hashes
-differently. Do not caption the hash as a fixed value the demo should always reproduce.
+**Canonical payload `v3`** (was `v2`). The first line of `canonical_payload` is the literal
+`trapdoor/proposal/v3`, and the rule for what it covers is now structural rather than a hand-picked
+list: **every** field of the `Finding`, **every** field of the target `Clause`, and **every** field
+of the `PatchCandidate` except the seal itself. Fifteen keys were added — `finding_summary`,
+`original_facts`, `removed_facts`, `removal_order`, `minimality_checks`, `target_clause_heading`,
+`target_clause_precedence`, `target_clause_test_key`, `target_clause_fail_verdict`,
+`target_clause_text`, `patch_status`, `patch_finding_id`, `patch_derived_from_patch_id`,
+`patch_rejected_because`, `patch_rationale`. No `v2` key was renamed or removed.
+
+Why it moved: `reveal_answer_key` reads `Clause.test_key` live and the answer key grades
+`same_subject` on it, so under `v2` that field could be edited after the freeze and change the
+reported comparison **without moving the digest**. `PatchCandidate.rationale` and
+`PatchCandidate.finding_id` are provenance the screen asserts about a sealed proposal and were
+likewise uncovered.
+
+**Every proposal SHA-256 from before this change is stale** — the payload bytes changed, so the
+digest did. It is a commitment to one specific proposal, **not a constant**: a different drafted
+parameter is a different proposal and hashes differently. Do not caption the hash as a fixed value
+the demo should always reproduce, and do not pin a `sha256` in a fixture.
 
 ### Claim discipline is part of the contract
 

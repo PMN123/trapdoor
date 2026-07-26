@@ -1594,10 +1594,12 @@ def:pub freeze_proposal(patch_id: str) -> ProposalView {
         canonical_payload=sealable.payload,
         sha256=sealable.digest,
         frozen=True,
-        note="Sealed before the answer key was reachable. The digest covers the finding, "
-            + "how completely it was minimised, the target clause, the patch kind, its "
-            + "origin, the proposed text and the proposed parameter - change any one of "
-            + "them and this hash moves. Written once; never rewritten."
+        note="Sealed before the answer key was reachable. The digest (payload v3) covers "
+            + "every field of the finding, every field of the target clause, and every "
+            + "field of the patch except the seal itself - the minimisation record and its "
+            + "1-minimality proof, the clause's test_key and text, the patch's origin, "
+            + "status, rationale and the finding it names. Change any one of them and this "
+            + "hash moves. Written once; never rewritten."
     );
     patch +>:Freezes:+> proposal;
     if len([finding ->:Proposes:-> [?:PatchCandidate]]) == 0 {

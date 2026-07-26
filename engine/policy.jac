@@ -190,10 +190,12 @@ node PatchCandidate {
 node FrozenProposal {
     """An accepted proposal, sealed before the answer key may be opened.
 
-    `sha256` is taken over `canonical_payload`, which is built from the
-    finding, the target clause, the patch kind, the proposed text, the
-    proposed parameter and the proposal's origin - so the hash moves if any of
-    those move. Freezing is what earns the right to look at what actually
+    `sha256` is taken over `canonical_payload`, which since v3 is built from
+    **every** field of the finding, **every** field of the target clause and
+    **every** field of the patch bar the seal itself - so the hash moves if any
+    of them move. The rule is structural rather than a hand-picked list,
+    because the hand-picked list left out `Clause.test_key`, which the answer
+    key grades on. Freezing is what earns the right to look at what actually
     happened.
 
     **APPEND-ONLY. Nothing in this repository writes to a FrozenProposal after

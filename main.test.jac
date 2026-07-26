@@ -996,6 +996,192 @@ test "the freeze is append-only and tampering shuts the answer key" {
 }
 
 
+"""Both gates must refuse, and the stored seal must survive untouched.
+
+`expect_integrity` distinguishes the two refusal shapes. Most tampering is
+caught by the recomputed digest, so the freeze says REFUSED and reveal says
+INTEGRITY FAILURE. Moving `PatchCandidate.status` is caught earlier, by the
+lifecycle gate in front of both - still a refusal, but a different one, and
+pretending otherwise would be testing the message rather than the property.
+"""
+def _assert_tamper_is_caught(
+    patch_id: str, original: str, payload: str, what: str, expect_integrity: bool
+) {
+    refused = freeze_proposal(patch_id);
+    assert not refused.frozen, f"re-freeze accepted a changed {what}";
+    key = reveal_answer_key(patch_id);
+    assert not key.unlocked, f"the answer key opened over a changed {what}";
+    assert key.citation == "" and key.summary == "" and key.comparison == "",
+        f"a refusal leaked answer-key content after {what} was changed";
+    assert key.lock_reason != "";
+
+    if expect_integrity {
+        assert "REFUSED" in refused.note, f"{what}: {refused.note}";
+        assert original in refused.note,
+            f"{what}: the refusal must name the digest it is protecting";
+        assert "INTEGRITY FAILURE" in key.lock_reason, f"{what}: {key.lock_reason}";
+    }
+
+    stored = get_frozen_proposal(patch_id);
+    assert stored.sha256 == original, f"the append-only seal was rewritten after {what}";
+    assert stored.canonical_payload == payload,
+        f"the sealed payload was rewritten after {what}";
+}
+
+
+test "the seal covers every grading and provenance field, not a chosen subset" {
+    # v2 sealed nineteen hand-picked fields. Clause.test_key was not one of
+    # them, and reveal reads it live to decide the answer key's same_subject
+    # grade - so the reported comparison could be changed after the freeze
+    # without moving the digest. Patch rationale and the patch-to-finding
+    # association were claims the screen made and the seal did not cover.
+    llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
+    _ = minimise_finding("C-001");
+    assert stage_repair().staged;
+    assert run_regression("NARROW_ELIGIBLE_540").accepted;
+
+    sealed = freeze_proposal("NARROW_ELIGIBLE_540");
+    assert sealed.frozen;
+    original = sealed.sha256;
+    payload = sealed.canonical_payload;
+
+    # The bytes carry every record, and say which version they are.
+    assert payload.startswith("trapdoor/proposal/v3\n"),
+        f"the payload version was not bumped: {payload[:40]!r}";
+    for marker in ["finding_summary:", "original_facts:", "removed_facts:",
+                   "removal_order:", "minimality_checks:", "target_clause_heading:",
+                   "target_clause_precedence:", "target_clause_test_key:",
+                   "target_clause_param_days:", "target_clause_fail_verdict:",
+                   "target_clause_text:", "patch_status:", "patch_finding_id:",
+                   "patch_derived_from_patch_id:", "patch_rejected_because:",
+                   "patch_rationale:", "patch_origin:"] {
+        assert marker in payload, f"payload v3 is missing {marker!r}";
+    }
+
+    patch = [p for p in staged_patches() if p.patch_id == "NARROW_ELIGIBLE_540"][0];
+    finding = _stored_finding("C-001")[0];
+    clause = [c for c in _ordered_clauses() if c.clause_id == "C5"][0];
+
+    # --- Clause.test_key: the one the review found. It decides same_subject.
+    keep_test_key = clause.test_key;
+    clause.test_key = "something_else";
+    _assert_tamper_is_caught("NARROW_ELIGIBLE_540", original, payload, "Clause.test_key", True);
+    clause.test_key = keep_test_key;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+
+    # --- PatchCandidate.finding_id: which counterexample this answers.
+    keep_finding_id = patch.finding_id;
+    patch.finding_id = "F-C-999";
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "PatchCandidate.finding_id", True
+    );
+    patch.finding_id = keep_finding_id;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+
+    # --- PatchCandidate.rationale: the model's stated reasoning.
+    keep_rationale = patch.rationale;
+    patch.rationale = "Rewritten after the fact.";
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "PatchCandidate.rationale", True
+    );
+    patch.rationale = keep_rationale;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+
+    # --- PatchCandidate.derived_from_patch_id: the sibling-derivation claim.
+    keep_derived = patch.derived_from_patch_id;
+    patch.derived_from_patch_id = "SOMETHING_ELSE";
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "PatchCandidate.derived_from_patch_id", True
+    );
+    patch.derived_from_patch_id = keep_derived;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+
+    # --- PatchCandidate.rejected_because: a planted rejection reason.
+    keep_reason = patch.rejected_because;
+    patch.rejected_because = "planted";
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "PatchCandidate.rejected_because", True
+    );
+    patch.rejected_because = keep_reason;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+
+    # --- The rest of the target clause.
+    keep_heading = clause.heading;
+    clause.heading = "Retitled after sealing";
+    _assert_tamper_is_caught("NARROW_ELIGIBLE_540", original, payload, "Clause.heading", True);
+    clause.heading = keep_heading;
+
+    keep_text = clause.text;
+    clause.text = "The clause said something else all along.";
+    _assert_tamper_is_caught("NARROW_ELIGIBLE_540", original, payload, "Clause.text", True);
+    clause.text = keep_text;
+
+    keep_precedence = clause.precedence;
+    clause.precedence = 9;
+    _assert_tamper_is_caught("NARROW_ELIGIBLE_540", original, payload, "Clause.precedence", True);
+    clause.precedence = keep_precedence;
+
+    keep_fail = clause.fail_verdict;
+    clause.fail_verdict = Verdict.NEEDS_REVIEW;
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "Clause.fail_verdict", True
+    );
+    clause.fail_verdict = keep_fail;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+
+    # --- The minimisation record and its 1-minimality proof.
+    keep_summary = finding.summary;
+    finding.summary = "A different counterexample entirely.";
+    _assert_tamper_is_caught("NARROW_ELIGIBLE_540", original, payload, "Finding.summary", True);
+    finding.summary = keep_summary;
+
+    keep_original = finding.original_facts;
+    finding.original_facts = ["label=tampered"];
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "Finding.original_facts", True
+    );
+    finding.original_facts = keep_original;
+
+    keep_removed = finding.removed_facts;
+    finding.removed_facts = [];
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "Finding.removed_facts", True
+    );
+    finding.removed_facts = keep_removed;
+
+    keep_order = finding.removal_order;
+    finding.removal_order = ["notes"];
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "Finding.removal_order", True
+    );
+    finding.removal_order = keep_order;
+
+    keep_checks = finding.minimality_checks;
+    finding.minimality_checks = ["renewal_pending: violation gone"];
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "Finding.minimality_checks", True
+    );
+    finding.minimality_checks = keep_checks;
+    assert reveal_answer_key("NARROW_ELIGIBLE_540").unlocked;
+
+    # --- PatchCandidate.status is caught one gate earlier, by the lifecycle
+    #     check in front of both entry points. Still a refusal, still no
+    #     rewrite of the seal, and the answer key still comes back blank.
+    keep_status = patch.status;
+    patch.status = PatchStatus.REJECTED;
+    _assert_tamper_is_caught(
+        "NARROW_ELIGIBLE_540", original, payload, "PatchCandidate.status", False
+    );
+    patch.status = keep_status;
+
+    # Everything restored, and the key opens on the original seal.
+    reopened = reveal_answer_key("NARROW_ELIGIBLE_540");
+    assert reopened.unlocked, "restoring every field did not reopen the key";
+    assert reopened.proposal_sha256 == original;
+    assert get_frozen_proposal("NARROW_ELIGIBLE_540").canonical_payload == payload;
+}
+
+
 test "minimisation and regression grow the audit trail by exactly nothing" {
     llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
 
