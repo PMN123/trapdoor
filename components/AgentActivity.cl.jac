@@ -1,5 +1,6 @@
 import "./AgentActivity.css";
-import from ..engine_client { DemoStage, ProbeRun }
+import from ..engine_client { DemoStage }
+sv import from ..main { ProbeRun }
 
 
 """The probe panel: whatever `run_probe()` actually did, including failing.
@@ -18,11 +19,11 @@ def:pub AgentActivity(
 
     return <section className="panel activity-panel" aria-labelledby="agent-activity-title">
         <header className="panel-heading">
-            <div>
-                <p className="eyebrow">
-                    {"PROBE RUN · " + probe.attempt_id if probe is not None else "PROBE RUN"}
-                </p>
+            <div className="activity-title">
                 <h2 id="agent-activity-title">Agent activity</h2>
+                {if probe is not None {
+                    <span key="att" className="attempt-id">Attempt {probe.attempt_id}</span>
+                }}
             </div>
             {if probe is not None {
                 <span
@@ -80,7 +81,7 @@ def:pub AgentActivity(
             <div>
                 <small>
                     {
-                        "HYPOTHESIS · " + probe.hypothesis.defect_pattern
+                        "HYPOTHESIS " + probe.hypothesis.defect_pattern
                         if probe is not None and reveal_finding
                         else "HYPOTHESIS"
                     }
@@ -97,7 +98,7 @@ def:pub AgentActivity(
                 <small>WALKER RE-RAN</small>
                 <p>
                     {
-                        probe.trace.case_id + " · " + str(probe.trace.verdict)
+                        probe.trace.case_id + " " + str(probe.trace.verdict)
                             + " at " + probe.trace.first_failing_clause
                         if probe is not None and reveal_finding
                         else "Pending selection…"
@@ -116,7 +117,7 @@ def:pub AgentActivity(
             }
         >
             {
-                "WALKER CONFIRMED · " + probe.hypothesis.clause_id
+                "WALKER CONFIRMED at " + probe.hypothesis.clause_id
                 if probe is not None and reveal_finding and probe.confirmed
                 else "WALKER DID NOT CONFIRM THE HYPOTHESIS"
                 if probe is not None and reveal_finding

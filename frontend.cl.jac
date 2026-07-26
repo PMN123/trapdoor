@@ -1,22 +1,32 @@
+"""The Trapdoor workbench: one stateful shell over four stateless panels.
+
+All page state and every handler live here; the panels are pure functions of
+props. The shell holds server objects as `T | None` because a shared archetype
+cannot be constructed in the browser - `FindingView()` type-checks and then
+throws `FindingView is not defined` at mount.
+
+Wire types are `sv import`ed straight from `main` rather than through
+`engine_client`, which cannot re-export them under `--dev`. Endpoint calls stay
+in `EngineClient`; only the type names are imported here.
+"""
+
 import "./frontend.css";
-import from .engine_client {
+sv import from main {
+    AnswerKeyView,
+    AuditCounts,
     CaseView,
     ClauseView,
-    DemoStage,
-    EngineClient,
     EngineStatus,
-    FreezeResult,
-    Live,
-    MatrixRow,
-    MinimalFactSet,
+    FindingView,
+    PatchStagingRun,
     ProbeRun,
+    ProposalView,
     RegressionResult,
-    RevealResult,
     SourceView,
-    StageCount,
     TraceView,
 }
-import from .components.ClauseLadder { ClauseLadder }
+import from .engine_client { DemoStage, EngineClient, MatrixRow, StageCount }
+import from .components.PolicyGraph { PolicyGraph }
 import from .components.AgentActivity { AgentActivity }
 import from .components.ResultsMatrix { ResultsMatrix }
 import from .components.RepairEvidence { RepairEvidence }
@@ -28,7 +38,7 @@ glob PROBE_GOAL: str =
     "Find a worker who filed on time but loses work authorization while the "
     "renewal is still pending.";
 
-# The case the demo drives the ladder with. The engine decides what happens to
+# The case the repair cycle is built around. The engine decides what happens to
 # it; nothing about its verdict is assumed here.
 glob FOCUS_CASE_ID: str = "C-001";
 
@@ -38,45 +48,64 @@ def:pub app -> JsxElement {
     has loaded: bool = False;
     has load_error: str = "";
     has busy: str = "";
+    has stage_error: str = "";
 
     has status: EngineStatus | None = None;
     has source: SourceView | None = None;
     has ladder: list[ClauseView] = [];
-    has rows: list[MatrixRow] = [];
+    has seeded: list[CaseView] = [];
+    has baseline: list[TraceView] = [];
+
+    has selected_case_id: str = FOCUS_CASE_ID;
+    has selected_trace: TraceView | None = None;
+    has selecting: str = "";
+    has select_error: str = "";
 
     has probe: ProbeRun | None = None;
-    has facts: MinimalFactSet = MinimalFactSet();
-    has broad: RegressionResult = RegressionResult();
-    has narrow: RegressionResult = RegressionResult();
-    has frozen: FreezeResult = FreezeResult();
-    has revealed: RevealResult = RevealResult();
+    has finding: FindingView | None = None;
+    has staging: PatchStagingRun | None = None;
+    has broad: RegressionResult | None = None;
+    has narrow: RegressionResult | None = None;
+    has proposal: ProposalView | None = None;
+    has answer: AnswerKeyView | None = None;
+    has audit_before: AuditCounts | None = None;
+    has audit_after: AuditCounts | None = None;
 
     stages: list[DemoStage] = ENGINE.stages();
     stage: DemoStage = stages[stage_index];
     at_end: bool = stage_index == len(stages) - 1;
-    authoritative_days: int = ENGINE.authoritative_days(ladder);
-    counts: StageCount = ENGINE.stage_count(stage, rows, broad, narrow);
 
-    focus_trace: list[str] = [];
-    focus_failing: str = "";
-    for row in rows {
-        if row.case_id == FOCUS_CASE_ID {
-            focus_trace = row.trace;
-            focus_failing = row.first_failing_clause;
+    # The matrix reads the baseline replay until a patch is under test, then
+    # the rows of that patch's own regression.
+    patched: RegressionResult | None = None;
+    if stage == DemoStage.BROAD_REJECTED {
+        patched = broad;
+    } elif ENGINE.reached(stage, DemoStage.NARROW_ACCEPTED) {
+        patched = narrow;
+    }
+    rows: list[MatrixRow] = ENGINE.matrix(seeded, baseline);
+    if patched is not None {
+        rows = ENGINE.patched_matrix(patched);
+    }
+    counts: StageCount = ENGINE.stage_count(rows, patched is not None);
+
+    selected_case: CaseView | None = None;
+    for entry in seeded {
+        if entry.case_id == selected_case_id {
+            selected_case = entry;
         }
     }
 
     async def load_engine {
         try {
-            engine_status_view = await ENGINE.status();
+            engine_view = await ENGINE.status();
             source_view = await ENGINE.source();
             ladder_view = await ENGINE.ladder();
-            case_views: list[CaseView] = await ENGINE.cases();
-            baseline_views: list[TraceView] = await ENGINE.baseline();
-            status = engine_status_view;
+            case_views = await ENGINE.cases();
+            status = engine_view;
             source = source_view;
             ladder = ladder_view;
-            rows = ENGINE.matrix(case_views, baseline_views);
+            seeded = case_views;
             loaded = True;
             load_error = "";
         } except Exception as err {
@@ -89,54 +118,160 @@ def:pub app -> JsxElement {
         await load_engine();
     }
 
-    """Run whatever engine work the stage we are entering requires."""
-    async def enter_stage(next_stage: DemoStage) {
-        if next_stage == DemoStage.AGENT_RUNNING {
-            busy = "Probing - the model is calling walker tools…";
-            try {
-                probe = await ENGINE.probe(PROBE_GOAL);
-            } except Exception as err {
-                load_error = "Probe failed: " + str(err);
+    """Run the work the stage being entered requires. False leaves the stage where it was."""
+    async def enter_stage(next_stage: DemoStage) -> bool {
+        if next_stage == DemoStage.BASELINE {
+            replay = await ENGINE.baseline();
+            baseline = replay;
+            for (index, entry) in enumerate(seeded) {
+                if entry.case_id == selected_case_id and index < len(replay) {
+                    selected_trace = replay[index];
+                }
             }
-            busy = "";
-        } elif next_stage == DemoStage.MINIMISED {
-            facts = await ENGINE.minimise(FOCUS_CASE_ID);
-        } elif next_stage == DemoStage.BROAD_REJECTED {
-            broad = await ENGINE.broad_regression();
-        } elif next_stage == DemoStage.NARROW_ACCEPTED {
-            narrow = await ENGINE.narrow_regression();
-        } elif next_stage == DemoStage.FROZEN {
-            current_status = status;
-            current_source = source;
-            if current_status and current_source {
-                frozen = await ENGINE.freeze_proposal(
-                    current_status, current_source, authoritative_days
-                );
-            }
-        } elif next_stage == DemoStage.ANSWER_REVEALED {
-            revealed = await ENGINE.reveal();
+            return True;
         }
+        if next_stage == DemoStage.AGENT_RUNNING {
+            probe = await ENGINE.probe(PROBE_GOAL);
+            return True;
+        }
+        if next_stage == DemoStage.FINDING {
+            if probe is None {
+                stage_error = "No probe to read. Run the probe first.";
+                return False;
+            }
+            return True;
+        }
+        if next_stage == DemoStage.MINIMISED {
+            before = await ENGINE.audit();
+            found = await ENGINE.minimise(FOCUS_CASE_ID);
+            after = await ENGINE.audit();
+            if not found.found {
+                stage_error = "minimise_finding found no violation. " + found.note;
+                return False;
+            }
+            audit_before = before;
+            finding = found;
+            audit_after = after;
+            return True;
+        }
+        if next_stage == DemoStage.BROAD_REJECTED {
+            run = staging;
+            if run is None {
+                run = await ENGINE.stage();
+            }
+            if not run.staged {
+                errors = "; ".join(run.validation_errors);
+                stage_error = "stage_repair staged nothing. " + run.note + " " + errors;
+                return False;
+            }
+            staging = run;
+            result = await ENGINE.regress(run.broad_patch_id);
+            if len(result.rows) == 0 {
+                stage_error = "run_regression returned no rows. " + result.rejected_because;
+                return False;
+            }
+            broad = result;
+            audit_after = await ENGINE.audit();
+            return True;
+        }
+        if next_stage == DemoStage.NARROW_ACCEPTED {
+            run = staging;
+            if run is None {
+                stage_error = "Nothing staged. Re-run the broad test first.";
+                return False;
+            }
+            result = await ENGINE.regress(run.narrow_patch_id);
+            if len(result.rows) == 0 {
+                stage_error = "run_regression returned no rows. " + result.rejected_because;
+                return False;
+            }
+            narrow = result;
+            audit_after = await ENGINE.audit();
+            return True;
+        }
+        if next_stage == DemoStage.FROZEN {
+            run = staging;
+            if run is None {
+                stage_error = "Nothing staged. Re-run the broad test first.";
+                return False;
+            }
+            view = await ENGINE.freeze(run.narrow_patch_id);  # jac:ignore[W6002] EngineClient's own method, not Object.freeze
+            proposal = view;
+            if not view.frozen {
+                stage_error = "freeze_proposal refused to seal. " + view.note;
+                return False;
+            }
+            return True;
+        }
+        if next_stage == DemoStage.ANSWER_REVEALED {
+            run = staging;
+            if run is None {
+                stage_error = "Nothing staged. Re-run the broad test first.";
+                return False;
+            }
+            # A locked key is a real answer, not a failure: the stage advances
+            # and the panel renders `lock_reason`.
+            answer = await ENGINE.reveal(run.narrow_patch_id);
+            return True;
+        }
+        return True;
     }
 
     async def handle_advance(_event: MouseEvent) {
         if at_end or busy {
             return;
         }
-        next_index = stage_index + 1;
-        stage_index = next_index;
-        await enter_stage(stages[next_index]);
+        next_stage = stages[stage_index + 1];
+        busy = ENGINE.busy_label(next_stage);
+        stage_error = "";
+        advanced: bool = False;
+        try {
+            advanced = await enter_stage(next_stage);
+        } except Exception as err {
+            stage_error = ENGINE.busy_label(next_stage) + " failed. " + str(err);
+        }
+        busy = "";
+        if advanced {
+            stage_index = stage_index + 1;
+        }
     }
 
-    """R rewinds the demo to the opening and drops every derived result."""
+    """Selecting a control re-adjudicates it. The trace drives the policy graph."""
+    async def select_case(case_id: str) -> None {
+        if selecting {
+            return;
+        }
+        selecting = case_id;
+        select_error = "";
+        try {
+            view = await ENGINE.evaluate(case_id);
+            selected_case_id = case_id;
+            selected_trace = view;
+        } except Exception as err {
+            select_error = "evaluate_case(" + case_id + ") failed. " + str(err);
+        }
+        selecting = "";
+    }
+
+    """Return the client to the opening. Server records are left exactly as they are."""
     def reset_demo {
         stage_index = 0;
+        baseline = [];
+        selected_case_id = FOCUS_CASE_ID;
+        selected_trace = None;
+        selecting = "";
+        select_error = "";
         probe = None;
-        facts = MinimalFactSet();
-        broad = RegressionResult();
-        narrow = RegressionResult();
-        frozen = FreezeResult();
-        revealed = RevealResult();
+        finding = None;
+        staging = None;
+        broad = None;
+        narrow = None;
+        proposal = None;
+        answer = None;
+        audit_before = None;
+        audit_after = None;
         busy = "";
+        stage_error = "";
         load_error = "";
     }
 
@@ -163,13 +298,15 @@ def:pub app -> JsxElement {
             <main className="demo-shell boot">
                 <h1 className="boot-title">TRAPDOOR</h1>
                 {if load_error {
-                    <div key="err" className="boot-error">
+                    <div key="err" className="boot-error" role="alert">
                         <strong>Engine unreachable.</strong>
                         <code>{load_error}</code>
-                        <p>Start it with <code>jac start main.jac</code> and reload.</p>
+                        <p>Start it with <code>jac start app.jac</code> and reload.</p>
                     </div>
                 } else {
-                    <p key="wait" className="boot-wait">Reading the pinned 2022-01-01 policy graph…</p>
+                    <p key="wait" className="boot-wait">
+                        Reading the pinned 2022-01-01 policy graph
+                    </p>
                 }}
             </main>
         </div>;
@@ -181,15 +318,15 @@ def:pub app -> JsxElement {
             <div className="identity-block">
                 <div className="brand-line">
                     <span className="brand-mark">TRAPDOOR</span>
-                    <span className="blind-chip">BLINDED RETRODICTION</span>
-                    <span className="stage-chip">{str(stage)}</span>
+                    <span className="blind-chip">SOURCE-BLIND RETRODICTION</span>
+                    <span className="stage-chip">{str(stage).replace("_", " ")}</span>
                 </div>
                 <h1>
                     A USCIS regulation writer testing whether a 180-day rule
                     harms someone who filed on time.
                 </h1>
             </div>
-            <div className="controls" aria-label="Demo controls">
+            <div className="controls" aria-label="Cycle controls">
                 <button className="reset-button" onClick={handle_reset}>
                     Reset <span className="keycap">R</span>
                 </button>
@@ -198,21 +335,28 @@ def:pub app -> JsxElement {
                     onClick={handle_advance}
                     disabled={at_end or busy != ""}
                 >
-                    {busy if busy else ENGINE.next_label(stage)}
-                    <span aria-hidden="true">→</span>
+                    {"Running " + busy if busy else ENGINE.next_label(stage)}
                 </button>
             </div>
         </header>
 
+        {if stage_error {
+            <p key="stage-err" className="stage-error" role="alert">
+                <strong>Stage held at {str(stage).replace("_", " ")}.</strong>
+                {stage_error}
+                <span className="retry-hint">Press the same button to retry.</span>
+            </p>
+        }}
+
         {if source is not None {
             <section key="banner" className="source-banner" aria-label="Regulation source provenance">
-                <strong className="banner-line">
-                    {source.citation} · Snapshot {source.snapshot_date} · ingest {source.ingest_mode}
-                </strong>
+                <strong className="banner-line">{source.citation}</strong>
+                <span className="banner-snapshot">Snapshot {source.snapshot_date}</span>
                 <span className="banner-strip">
-                    stripped {str(source.stripped_count)} of [{", ".join(source.stripped_elements)}]
+                    ingest {source.ingest_mode}, stripped {str(source.stripped_count)} of
+                    [{", ".join(source.stripped_elements)}]
                 </span>
-                <code className="banner-hash">live body SHA-256 · {source.body_sha256}</code>
+                <code className="banner-hash">body SHA-256 {source.body_sha256}</code>
                 {if source.ingest_mode == "HAND_EXTRACT" {
                     <p key="note" className="banner-note">{source.provenance_note}</p>
                 }}
@@ -224,15 +368,16 @@ def:pub app -> JsxElement {
                 <span>{str(status.clause_count)} clauses</span>
                 <span>{str(status.case_count)} controls</span>
                 <span>{str(status.invariant_count)} invariants</span>
-                <span>model · {status.llm_backend}</span>
-                <span>source SHA-256 · {status.source_sha256[:16]}…</span>
+                <span>model {status.llm_backend}</span>
+                <span className="strip-hash">source {status.source_sha256[:16]}</span>
             </section>
         }}
 
-        <nav className="stage-track" aria-label="Demo sequence">
+        <nav className="stage-track" aria-label="Repair cycle sequence">
             {for (index, item) in enumerate(stages) {
                 <span
                     key={str(item)}
+                    aria-current={"step" if index == stage_index else "false"}
                     className={
                         "stage-step current"
                         if index == stage_index
@@ -248,23 +393,34 @@ def:pub app -> JsxElement {
         </nav>
 
         <section className="panel-grid">
-            <ClauseLadder
+            <PolicyGraph
                 ladder={ladder}
-                stage={stage}
-                caseId={FOCUS_CASE_ID}
-                trace={focus_trace}
-                firstFailing={focus_failing}
+                source={source}
+                selectedCase={selected_case}
+                trace={selected_trace}
+                selecting={selecting}
+                error={select_error}
             />
             <AgentActivity probe={probe} stage={stage} busy={busy} />
-            <ResultsMatrix rows={rows} stage={stage} counts={counts} />
+            <ResultsMatrix
+                rows={rows}
+                counts={counts}
+                selectedCase={selected_case}
+                selecting={selecting}
+                error={select_error}
+                patched={patched}
+                onSelect={select_case}
+            />
             <RepairEvidence
-                stage={stage}
-                facts={facts}
+                ladderDays={ENGINE.authoritative_days(ladder)}
+                finding={finding}
+                staging={staging}
                 broad={broad}
                 narrow={narrow}
-                frozen={frozen}
-                revealed={revealed}
-                authoritativeDays={authoritative_days}
+                proposal={proposal}
+                answer={answer}
+                auditBefore={audit_before}
+                auditAfter={audit_after}
             />
         </section>
       </main>
