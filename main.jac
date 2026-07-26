@@ -78,7 +78,7 @@ import from engine.policy {
     Contains, Finding, Found, FrozenProposal, Freezes, Guards,
     Holds, Invariant, Ledger, Logged, Minimises, Outcome, PatchCandidate,
     PatchOverlay, PatchStatus, Patches, Policy, Precedes,
-    Produced, Proposes, Source, Sourced, Stages,
+    Produced, ProposalFacts, Proposes, Source, Sourced, Stages,
     Verdict
 }
 
@@ -1511,68 +1511,65 @@ def:pub get_frozen_proposal(patch_id: str) -> ProposalView {
 # grant - contains none of them.
 # --------------------------------------------------------------------------
 
+"""A refusal. Every answer-key field comes back blank - see engine/answer_key.jac."""
+def _locked_key(reason: str) -> AnswerKeyView {
+    return reveal(False, reason, ProposalFacts());
+}
+
+
 def:pub reveal_answer_key(patch_id: str) -> AnswerKeyView {
     _ = ensure_patches();
     matches = [item for item in staged_patches() if item.patch_id == patch_id];
     if len(matches) == 0 {
-        return reveal(
-            False,
-            f"No staged patch is filed under id '{patch_id}'. The answer key stays shut.",
-            0, "", "", False, ""
+        return _locked_key(
+            f"No staged patch is filed under id '{patch_id}'. The answer key stays shut."
         );
     }
     patch = matches[0];
     if patch.status == PatchStatus.STAGED {
-        return reveal(
-            False,
+        return _locked_key(
             f"Patch {patch_id} is still STAGED. The answer key opens only after a repair "
                 + "has survived the regression and been frozen - looking first would make "
-                + "the retrodiction worthless.",
-            0, "", "", False, ""
+                + "the retrodiction worthless."
         );
     }
     if patch.status == PatchStatus.REJECTED {
-        return reveal(
-            False,
-            f"Patch {patch_id} was REJECTED by the regression. {patch.rejected_because}",
-            0, "", "", False, ""
+        return _locked_key(
+            f"Patch {patch_id} was REJECTED by the regression. {patch.rejected_because}"
         );
     }
 
     sealed = [patch ->:Freezes:-> [?:FrozenProposal]];
     if len(sealed) == 0 {
-        return reveal(
-            False,
+        return _locked_key(
             f"Patch {patch_id} was accepted but never frozen. Call freeze_proposal first: "
                 + "an unhashed proposal can still be edited after the fact, which is exactly "
-                + "what the freeze exists to rule out.",
-            0, "", "", False, ""
+                + "what the freeze exists to rule out."
         );
     }
     proposal = sealed[0];
     if not proposal.frozen or proposal.sha256 == "" {
-        return reveal(
-            False,
-            f"Patch {patch_id} has a proposal record but no SHA-256. Freeze it first.",
-            0, "", "", False, ""
+        return _locked_key(
+            f"Patch {patch_id} has a proposal record but no SHA-256. Freeze it first."
         );
     }
 
-    test_key = "";
-    for clause in _ordered_clauses() {
-        if clause.clause_id == patch.target_clause_id {
-            test_key = clause.test_key;
-        }
-    }
-    return reveal(
-        True,
-        "",
-        patch.proposed_param_days,
-        patch.target_clause_id,
-        test_key,
-        patch.bypasses_predecessors,
-        proposal.sha256
-    );
+    clauses = [item for item in _ordered_clauses() if item.clause_id == patch.target_clause_id];
+    citation = clauses[0].citation if len(clauses) > 0 else "";
+    test_key = clauses[0].test_key if len(clauses) > 0 else "";
+
+    return reveal(True, "", ProposalFacts(
+        param_days=patch.proposed_param_days,
+        clause_id=patch.target_clause_id,
+        clause_citation=citation,
+        clause_test_key=test_key,
+        bypasses_predecessors=patch.bypasses_predecessors,
+        is_temporary=patch.is_temporary,
+        filing_window=patch.filing_window,
+        resumes_lapsed_authorizations=patch.resumes_lapsed_authorizations,
+        origin=patch.origin,
+        sha256=proposal.sha256
+    ));
 }
 
 # --------------------------------------------------------------------------
