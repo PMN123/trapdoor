@@ -1,9 +1,12 @@
 """Trapdoor engine - the pinned 8 CFR 274a.13 snapshot and the seeded graph.
 
 BLIND ZONE. Everything in this file describes the regulation **as it stood on
-2022-01-01**. Nothing here may reference the May 2022 temporary final rule
-(87 FR 26614), the December 2024 permanent rule, or the October 2025 removal.
-Those are the answer key and belong only to the post-freeze Grader.
+2022-01-01**. Nothing here may reference any later amendment to it - not the
+2022 rule, not the 2024 one, not the 2025 removal - by citation, date, or
+parameter. Those belong to `engine/answer_key.jac` and to nothing else, which
+is why this warning does not name them either: a blind-zone file that spells
+out the answer in its own docstring is still a blind-zone file with the answer
+in it.
 
 `ensure_graph()` is idempotent: it is safe to call on every import, every test,
 and every request. `jac run` persists the root graph in `.jac/`, so a seeder

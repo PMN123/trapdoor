@@ -433,7 +433,7 @@ test "the broad repair is rejected, and it names the control that escaped" {
     assert broad.status == PatchStatus.REJECTED;
     assert broad.target_flipped, "the broad patch does fix C-001 - that is why it is tempting";
     assert broad.first_escaped_control == "C-003",
-        f"expected C-003 to be the first invalid control that escapes, got "
+        "expected C-003 to be the first invalid control that escapes, got "
         + f"{broad.first_escaped_control!r}";
     assert "C-003" in broad.rejected_because;
     assert broad.failure_count == 4;

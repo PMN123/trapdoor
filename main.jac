@@ -38,6 +38,25 @@ found - never what a model said.
 #
 # PROVISIONAL (Phase 2, shape frozen so the agent panel is not blocked):
 #   run_probe(goal: str)            -> ProbeRun
+#
+# PHASE 3 - additive. Every name and shape above is unchanged.
+#
+#   minimise_finding(case_id: str)     -> FindingView
+#   list_patch_candidates()            -> list[PatchView]      (broad, then narrow)
+#   run_regression(patch_id: str)      -> RegressionResult
+#   replay_patch_cycle()               -> list[RegressionResult]
+#   freeze_proposal(patch_id: str)     -> ProposalView
+#   get_frozen_proposal(patch_id: str) -> ProposalView
+#   reveal_answer_key(patch_id: str)   -> AnswerKeyView
+#   draft_repair()                     -> PatchDraftRun
+#
+#   PatchStatus   "STAGED" | "ACCEPTED" | "REJECTED"
+#   patch ids     "BROAD_UNCONDITIONAL_540" | "NARROW_ELIGIBLE_540"
+#
+# The gate is real: reveal_answer_key stays locked until the patch is
+# ACCEPTED by run_regression AND sealed by freeze_proposal. A locked view
+# has every answer-key field blank and a populated lock_reason - render the
+# reason, never treat a blank citation as "loading".
 # ==========================================================================
 """
 
