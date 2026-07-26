@@ -1,82 +1,99 @@
-# TRAPDOOR — JacHacks SF 2026 Playbook
+# Trapdoor
 
 > **Unit tests for rules that govern people.**
 
-This private repository contains pre-event research, product strategy, and build-day planning for **TRAPDOOR**, a Jac-native system that finds reproducible human counterexamples in policies, proposes narrow repairs, and deterministically verifies that those repairs work.
+Trapdoor compiles real federal regulation into an executable Jac graph, runs an agent that
+hypothesises where the rules contradict themselves, and **backtests its proposed repairs against the
+amendments agencies actually published.**
 
-## The thesis
+Point it at a regulation as it existed in 2019. It finds a contradiction and proposes a fix. Then
+check 2022: did the agency do the same thing? Across a thousand rules, that's a measured hit rate
+against independent ground truth.
 
-Software receives unit tests before it ships. Rules governing aid, access, and money often do not.
+**The LLM proposes; Jac proves.**
 
-TRAPDOOR turns a short policy into a typed decision graph. An autonomous red-team searches that graph for a legitimate person the policy accidentally excludes. A repair agent proposes a narrow change. Deterministic Jac walkers rerun the original case and adversarial controls, proving whether the change fixes the failure without opening an obvious exploit.
+Built solo at JacHacks SF, 26 July 2026.
 
-The demo's decisive moment:
+---
 
-1. A fire-displaced resident fails an emergency-relief policy because the same fire destroyed the proof-of-address documents the policy requires.
-2. TRAPDOOR exposes the exact clause path that caused the denial.
-3. It proposes an alternative-proof exception.
-4. The same walkers rerun the graph: the legitimate resident turns green while the fraud control remains red.
+## Read in this order
 
-**Closing line:** “TRAPDOOR proves how rules break before people do.”
+**Before the event**
 
-## Why this idea
+1. [`docs/MODEL_BUDGET.md`](docs/MODEL_BUDGET.md) — **unresolved blocker.** Which model backend pays for `by llm()`. Read first.
+2. [`docs/PREFLIGHT.md`](docs/PREFLIGHT.md) — install, six smoke tests, session-window plan. **Start 5:45 AM.**
+3. [`docs/JAC_GROUND_TRUTH.md`](docs/JAC_GROUND_TRUTH.md) — verified Jac syntax. **Paste into every agent session, first message.**
 
-The JacHacks SF rubric explicitly rewards technical execution, deep Jac usage, creativity, presentation, impact, and genuine agentic behavior. It specifically calls out `by llm()`, walkers, graph-native modeling, and single-file full-stack development. TRAPDOOR makes all of those visible in one closed loop:
+**The idea**
 
-```text
-policy → typed graph → adversarial search → minimal counterexample
-       → narrow repair → deterministic regression proof
-```
+4. [`docs/product/BACKTEST.md`](docs/product/BACKTEST.md) — the core thesis, three tiers, methodology, honest claim limits
+5. [`docs/product/CASE_LIBRARY.md`](docs/product/CASE_LIBRARY.md) — six real cited defects across five sectors, plus the defect patterns they seed
+6. [`docs/product/AGENTIC_DESIGN.md`](docs/product/AGENTIC_DESIGN.md) — five pillars of agentic depth and the blinding boundary
+7. [`docs/product/CORPUS.md`](docs/product/CORPUS.md) — data sources and user model
+8. [`docs/strategy/IDEA.md`](docs/strategy/IDEA.md) — positioning and language discipline
 
-It also avoids categories already saturated by prior JacHacks winners: medical councils, fraud investigators, code-security graphs, generic personal assistants, life operating systems, benefits navigators, and “several agents debate” demos.
+**Building it**
 
-## Repository guide
+7. [`docs/strategy/AGENT_PLAYBOOK.md`](docs/strategy/AGENT_PLAYBOOK.md) — build phases with literal prompts and acceptance tests
+8. [`docs/strategy/BUILD_DAY_PLAN.md`](docs/strategy/BUILD_DAY_PLAN.md) — the clock, checkpoints, cut order
+9. [`docs/product/ARCHITECTURE.md`](docs/product/ARCHITECTURE.md) — graph model, walkers, trust boundary
 
-### Research
+**Presenting it**
 
-- [Rules and rubric](docs/research/RULES_AND_RUBRIC.md)
-- [Past winners and strategic patterns](docs/research/PAST_WINNERS.md)
-- [Source index](docs/research/SOURCES.md)
+10. [`docs/strategy/DEMO_AND_PITCH.md`](docs/strategy/DEMO_AND_PITCH.md) — click path, scripts, Q&A, failure choreography
+11. [`docs/strategy/DEVPOST_DRAFT.md`](docs/strategy/DEVPOST_DRAFT.md) — submission copy
+12. [`docs/strategy/JUDGE_QA.md`](docs/strategy/JUDGE_QA.md) — anticipated questions
 
-### Product strategy
+**History and research**
 
-- [Concept and positioning](docs/strategy/IDEA.md)
-- [Demo and pitch](docs/strategy/DEMO_AND_PITCH.md)
-- [Build-day plan](docs/strategy/BUILD_DAY_PLAN.md)
+13. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — every material decision, why, and the evidence
+14. [`docs/CHANGELOG_2026-07-25.md`](docs/CHANGELOG_2026-07-25.md) — what changed in the 25 July revision
+15. [`docs/research/`](docs/research/) — rules, rubric, past winners, competitive landscape
+16. [`docs/product/RISK_REGISTER.md`](docs/product/RISK_REGISTER.md) · [`ALTERNATIVES.md`](docs/product/ALTERNATIVES.md)
 
-### Product and technical design
+---
 
-- [Jac-native architecture](docs/product/ARCHITECTURE.md)
-- [Risk register and ruthless cuts](docs/product/RISK_REGISTER.md)
-- [Alternative ideas and decision record](docs/product/ALTERNATIVES.md)
+## The claim, stated precisely
 
-## Non-negotiable product principles
+Trapdoor is a **linter for regulation.** Linters have false positives; that's tolerable, because a
+human was never going to read two hundred thousand pages anyway.
 
-1. **The LLM proposes; Jac proves.** LLM output is never the final eligibility decision.
-2. **Every result has an executable trace.** A judge can inspect the exact visited clauses and evidence.
-3. **One memorable failure beats broad coverage.** The hackathon build supports one fictional policy and a tiny, excellent regression suite.
-4. **Agent behavior must be observable.** Show planning, tool calls, graph memory, and iteration—not an API call behind a spinner.
-5. **No legal claims.** The demonstration policy and applicants are fictional and labeled as such.
+What may be said:
 
-## Competition targets
+- Sampled N sections across eight federal CFR titles
+- Flagged M candidate contradictions, each citing verbatim source text
+- On the subset agencies later amended, K% of proposals matched the actual amendment
+- Graded against a published rubric, hand-verified on 20 cases, failures shown
 
-- **Primary:** Agentic AI
-- **Primary:** Social Impact
-- **Designed for:** Best JacHammer
-- **Do not select Fintech/Open merely to prize-shop.** Select it only if the shipped demonstration genuinely includes a financial-policy use case.
+What may **not** be said: *"I found 1,000 broken laws"* or *"I solved them."* Findings are
+**candidates for human review**, not legal conclusions. Full discipline in `BACKTEST.md`.
 
-## Pre-event compliance
+---
 
-This repository intentionally contains **planning documents only**. It contains no implementation, scaffold, fixtures, UI assets, prompts, policy dataset, or executable Jac code.
+## Who it's for
 
-JacHacks SF permits brainstorming and planning before the event but requires all coding and building to occur during hacking hours, **10:45 AM–7:15 PM PT on Sunday, July 26, 2026**. The implementation repository and its first code commit should therefore be created only after hacking begins.
+Institutional, not consumer.
 
-See the [official hacker guide](https://jachacks.org/sf-guide/#rules) and [Devpost rules](https://jachacks-sf.devpost.com/rules).
+- **Primary:** agency rulemakers and legislative staff — test a rule *before* it governs people
+- **Secondary:** legal aid organisations, ombudsmen, oversight bodies — systemic evidence, not case help
+- **Not:** the general public. Individuals need help with their own case; that's a benefits
+  navigator, a different product, and an already-occupied lane.
 
-## Current status
+---
 
-- Research completed: July 24, 2026
-- Concept selected: TRAPDOOR
-- Pre-event artifact: planning and research only
-- Implementation status: deliberately not started
+## Stack
 
+Jac, top to bottom. Persistent graph state for clauses, evidence, hypotheses, attempts, and
+outcomes. Walkers execute decisions and preserve auditable traces. `by llm(tools=[...])` drives a
+real planning loop. UI in `.cl.jac` via jac-client — no TypeScript anywhere.
+
+Data: [eCFR API](https://www.ecfr.gov/reader-aids/ecfr-developer-resources) for point-in-time
+regulation; [Federal Register API](https://www.federalregister.gov/developers/documentation/api/v1)
+for the answer key.
+
+---
+
+## Status
+
+Pre-event. This repository contains planning and research only — **no implementation code exists
+before 10:45 AM on 26 July 2026**, per JacHacks rule 03.

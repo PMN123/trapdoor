@@ -1,0 +1,304 @@
+# Decision Log
+
+Every material decision, why it was made, and what evidence forced it. Newest first.
+
+---
+
+## 2026-07-25 — Session 6 (late evening)
+
+### D18. Session windows anchored on submission: 8:15 / 1:15 / 6:15 — user's tiling adopted
+
+**User's reasoning, which is correct.** Anchor backwards from the **7:15 PM hard submission
+deadline** — the single moment where being blocked is unrecoverable. Everything else has a workaround.
+Working back in 5-hour blocks gives **W1 08:15–13:15, W2 13:15–18:15, W3 18:15–23:15.**
+
+**Why it beats D17's 6:30/11:30/4:30:**
+
+- W3 opens **fresh** at 6:15 PM, immediately before the 6:45 internal deadline and 7:15 hard stop, and
+  carries through judging, the second round, and closing. Under D17, W3 was already 2¼ hours depleted
+  by submission time.
+- Seams land on natural pauses: **1:15 PM** is inside lunch (1:00–2:15); **6:15 PM** is the boundary
+  between building and submitting.
+
+**The enabling mechanic.** The 5-hour window starts on the **first message**, not on waking. Preflight
+is shell commands and reading output and needs no Claude, so: run preflight self-serve from 6:30,
+send zero messages, start the clock deliberately at 8:15. This captures the early-morning buffer *and*
+the submission-anchored alignment.
+
+**Two residual risks, both documented in `PREFLIGHT.md`:**
+
+1. **Preflight slipping to the venue.** An 8:15 start would put preflight against check-in, breakfast,
+   the 10:00 keynote, and the 10:30 briefing (where the real rubric drops). Under two usable hours in
+   a noisy room. Fallback if preflight can't happen before arrival: revert to the D17 6:30 tiling.
+2. **W2 depletion at the 5:50 checkpoint.** Video recording (5:20–5:45) and the partial submission sit
+   four hours into W2. Mitigation: front-load W2, finish the engine early, treat its final hour as
+   low-Claude solo work.
+
+**Process note.** Two consecutive corrections on the same question (D17, D18), both from the user.
+The generalisable lesson: identify the unrecoverable failure point first and anchor the schedule to
+it, rather than optimising local seam placement.
+
+---
+
+## 2026-07-25 — Session 5 (late evening)
+
+### D17. Session windows corrected to 6:30 / 11:30 / 4:30 — user was right
+
+**Claude's original plan (5:45 start) was wrong on two counts**, both caught by the user:
+
+1. **It wasted most of window 1.** Preflight is ~2 hours inside a 5-hour window. Ending W1 at 10:45
+   discarded roughly 3 hours of capacity for no benefit.
+2. **W3 expired at 8:45 PM — exactly when second-round demos begin.** The worst possible boundary:
+   locked out precisely when a callback demo might need rescuing.
+
+**Corrected plan:** W1 06:30–11:30 (preflight + first 45 min of build), W2 11:30–16:30 (heaviest
+build, ending *on* feature freeze), W3 16:30–21:30 (polish, submission, judging, second round,
+closing).
+
+A window seam is a refill, not a gap, so the objective is that every window is usefully occupied and
+the last one covers the end of the event. The corrected seams also land better: 4:30 is feature
+freeze, the most natural pause of the day.
+
+**Residual risk:** exhausting W1 before 11:30 leaves the user blocked at 10:45, peak need. Mitigation:
+keep Claude usage light during preflight (it's mostly shell commands and reading); stop asking Claude
+around 10:00 if the window is running hot; if W1 does run dry, start Codex reset #1 immediately
+instead of at 11:30 and let it carry Phase 0.
+
+**7:00 is also viable** (W2 12:00–17:00, W3 17:00–22:00 — better late coverage, 30 min less preflight
+buffer). Take it only if the install goes clean in the first half hour.
+
+**Process note.** Claude optimised for seam placement without checking total capacity utilisation or
+whether the final window covered the full event. Check the end state before optimising the middle.
+
+---
+
+## 2026-07-25 — Session 4 (late evening)
+
+### D15. Tier 0 added — live and prospective defects now lead the demo
+
+**Prompt.** The user noted every case in the library predated Claude's knowledge cutoff and asked for
+current ones. Correct challenge: a July 2026 project leading with a 2022 fix is leaving its best
+material unused.
+
+**Found, and it reframes the project:**
+
+- **Medicaid work reporting requirements.** CMS **interim final rule, June 2026**, implementing H.R. 1
+  for expansion populations, **effective 31 July 2026** (FR 2026-11094), with states required to
+  implement **no later than 1 January 2027**. Research already finds **19–37% of people
+  who are already working** will lose coverage — because the enforced requirement is *documenting*
+  work through state verification infrastructure that doesn't exist yet, not working. CBO projects
+  **4.8M** coverage losses attributable to work requirements. The IFR narrowed medical frailty and
+  reduced self-attestation flexibility.
+- **SNAP ABAWD exemption removal** (H.R. 1, in force early 2026). Blanket exemptions eliminated for
+  **veterans, people experiencing homelessness, and former foster youth**; ABAWD range widened to
+  18–64. The surviving exemption paths require a licensed provider's documentation, caseworker
+  contact, and affirmative request — **all of which presuppose the stable address that homelessness
+  removes.** The proof requirement is anti-correlated with the condition it exists to recognise.
+
+**Decision.** New **Tier 0** in `CASE_LIBRARY.md`, and it leads. Tiers 1–2 prove the *method* works;
+Tier 0 proves the *product matters*. Demo sequence: validated retrodiction first (earns belief), then
+the rule taking effect 31 July 2026 that nobody has fixed yet.
+
+**The close.** The Medicaid rule is an **interim final rule whose comment period closes 31 July 2026**
+— five days after the hackathon, docket CMS-2026-2047. Trapdoor's
+output is literally submittable as a public comment. That converts the tagline — *proves how rules
+break before people do* — from slogan into demonstrated fact.
+
+### D16. Local Qwen3.6 becomes the planned default backend
+
+**Decision.** The user confirmed Qwen3.6 running locally. Plan the scan around it; treat sponsor or
+paid credits as upside.
+
+**Preferred configuration is hybrid:** bulk scan local and free; a small paid balance (~$20 of Haiku)
+reserved for judge-visible calls — demo-path hypothesis, repair draft, seed-case grading.
+
+**Watch item.** Extraction fidelity is where model quality converts directly into whether findings
+are real. If Qwen struggles with structured extraction specifically, buy a small Console balance
+rather than shrink the scan. Throughput must be measured in preflight before scan size is set.
+
+---
+
+## 2026-07-25 — Session 3 (late evening)
+
+### D13. Correction: "usage credits" ≠ API credits
+
+**Error.** Claude read the user's "$100 in anthropic usage credits" as **API** credits and wrote a
+budget around it in `PREFLIGHT.md` and `BACKTEST.md`. The user never said API. The inference was
+wrong and went unflagged.
+
+**Verified.** Anthropic support documentation confirms paid Claude subscriptions and Claude
+Console/API billing are separate products; subscription usage credits cover Claude.ai and Claude Code
+overflow and **cannot** pay for application API calls.
+
+**Consequence.** The $100 funds tomorrow's *coding agents*, not Trapdoor's runtime inference. Model
+access is now an **unresolved hard blocker** with its own document, `MODEL_BUDGET.md`, and five new
+preflight checks (M1–M5). Scan size becomes a dial set by whatever backend is confirmed — sponsor
+credits, Gemini free tier, local Ollama, or a small paid Console balance.
+
+**Process note.** Assumptions about the user's resources must be stated as assumptions when made.
+
+### D14. Case library built from real, cited defects across five sectors
+
+**Decision.** Six hand-researched cases in `product/CASE_LIBRARY.md`, spanning health, immigration,
+education, disability, and food/income support. Four Tier-1 (defect + published fix), two Tier-2
+(documented harm, unpatched).
+
+**Headline case: the ACA family glitch** (26 CFR 1.36B). Affordability was measured on *self-only*
+coverage while ineligibility applied to the *whole family*, locking ~5M people out of subsidies.
+Fixed by T.D. 9968 on 11 October 2022. It is the best demo case in the library because the defect is
+purely structural and the remedy — index the measurement to the population it governs — is exactly
+what a reasoning agent would propose.
+
+**Also extracted:** six named defect patterns seeding the `DefectPattern` library, of which
+`MISMATCHED_MEASUREMENT_SCOPE` and `THRESHOLD_STALENESS` are the most mechanically detectable at
+scale.
+
+**Not claimed.** Housing, veterans benefits, and FMLA are scan targets but have no hand-verified seed
+case. They must not be presented as covered.
+
+---
+
+## 2026-07-25 — Session 2 (evening)
+
+### D9. Backtesting against regulatory history becomes the core thesis
+
+**Decision.** Trapdoor's central claim is no longer "it finds defects." It is: **run the agent on
+regulation as it existed at time T, have it propose a repair, then check that repair against the
+amendment the agency actually published later.** Across a large sample this yields a measured hit
+rate with real ground truth.
+
+**Why.** Every prior version required a judge to take the finding on faith. This version produces a
+falsifiable number backed by U.S. government publications. It also generates three tiers that
+together form a complete impact story: validated retrodictions, unpatched defects with documented
+harm, and novel predictions.
+
+**Consequence.** Blinding is now load-bearing — the agent proposing the fix must not be able to see
+the answer. Enforced by tool grants. See `product/BACKTEST.md` and `product/AGENTIC_DESIGN.md`.
+
+### D10. Multi-sector, not immigration-led
+
+**Decision.** Eight CFR titles across immigration, food assistance, housing, Medicaid, Social
+Security, student aid, veterans benefits, and FMLA.
+
+**Why.** The previous session anchored on immigration largely because the user had mentioned it —
+that was a bad reason and the user caught it. Breadth is independently better: a defect *pattern*
+recurring across unrelated agencies is a structural finding, and far stronger than any single bug.
+
+### D11. Agentic depth spec written explicitly
+
+**Decision.** Five pillars — hypothesis-driven planning, a persistent defect-pattern library with a
+*measurable* effect on iterations-to-finding, walker-backed tools, role separation by tool grant, and
+self-correction from Grader feedback. Each must have something on screen that proves it.
+
+**Why.** "Depth of Agentic Behavior" is a named criterion whose text explicitly rejects API
+wrapping. The prior design would likely have read as sophisticated fuzzing.
+
+**Non-negotiable floor.** Hypothesis-before-probe and the blinding boundary. Everything else in
+`AGENTIC_DESIGN.md` can be cut for time; those two cannot.
+
+### D12. Claim discipline formalised
+
+**Decision.** Never "I found 1,000 broken laws" or "I solved them." Always: sampled N, flagged M,
+K% matched actual amendments, graded by rubric, hand-verified on 20. Failures shown out loud.
+
+**Why.** Rule 08 makes misrepresentation grounds for disqualification, and a judge only needs to ask
+"show me finding #400" once. The precise version is also more persuasive — it reads as research
+rather than salesmanship.
+
+---
+
+## 2026-07-25 — Session 1 (afternoon)
+
+### D1. The 40% Jac rule was missed, and it reshapes the stack
+
+**Evidence.** Live rule 07: *"at least 40% of your code in Jac. We WILL check your GitHub repo."*
+The original `research/RULES_AND_RUBRIC.md` recorded only "must use Jac meaningfully."
+
+**Decision.** UI written in Jac via `jac-client` (`.cl.jac` → React). No TypeScript files at all.
+
+**Bonus.** Captures the rubric line rewarding *"single-file full-stack development"* — the
+highest-value criterion the original plan had left entirely unclaimed.
+
+### D2. The agent must generate cases, not select from fixtures
+
+**Evidence.** Rubric: *"real autonomous behavior… wrapping an API call doesn't count."* Original
+design had the LLM pick from six hand-authored applicants to find a counterexample the author had
+planted.
+
+**Decision.** `by llm(tools=[...])` generates typed `Applicant` objects against an unbounded space.
+
+### D3. Interaction bugs, not single-clause defects
+
+**Evidence.** The original "her documents burned in the fire" case is a single-clause enumeration
+gap — findable by reading the clause, and already solved in real programs via self-certification.
+
+**Decision.** Target defects that arise from *interaction* between clauses. Superseded in substance
+by D9, which sources real interaction defects instead of authoring them.
+
+### D4. No graph-visualisation library
+
+**Decision.** CSS/SVG clause ladder. More legible on a projector than a force-directed layout, and
+removes an integration dependency on a day with no slack.
+
+### D5. Stop optimising for Best JacHammer
+
+**Evidence.** JacHammer is $500; Agentic AI 1st is $2,000. Deep Jac use falls out of jac-client +
+walkers + `by llm(tools=)` regardless.
+
+**Decision.** Optimise for Depth of Agentic Behavior. JacHammer follows.
+
+### D6. Toolchain landmines documented
+
+**Evidence, verified by attempted install.** `pip install jac` installs a **Jinja asset compressor**
+— the PyPI name is squatted. `pip install jaclang` yields **0.6.1**, predating `jac start`,
+`jac create`, and jac-client, and failing on Python 3.10. Correct path: the official install script,
+or `pip install jaseci`. **Requires Python 3.12+.**
+
+**Decision.** `JAC_GROUND_TRUTH.md` created as the anti-hallucination reference, pasted into every
+agent session.
+
+### D7. Stale facts corrected
+
+Prizes $8,100 → **$8,600** (new **AI for Defense** track, $500, Initium). Day ends **9:30 PM**, not
+7:15 — second-round demos at 8:45. The published rubric is **superseded at the 10:30 AM briefing**.
+The build plan previously ran straight through the 11:00–12:00 Jac workshop flagged "DON'T SKIP
+THIS." Organizer questions cut from five to one: whether 40% Jac is measured by GitHub Linguist.
+
+### D8. Pre-writing submission code: declined
+
+**Evidence.** Rule 03 restricts coding to 10:45 AM–7:15 PM with commit history checked; rule 08
+makes misrepresentation grounds for disqualification.
+
+**Decision.** The user asked for pre-written code; Claude declined and built the maximum legal
+preparation instead — verified environment, ground-truth syntax reference, literal implementation
+spec, and acceptance tests.
+
+**Secondary reasoning.** For a fully agentic build the bottleneck is Jac syntax hallucination and
+toolchain breakage, not typing speed. Code written tonight against an uninstalled toolchain, by
+someone who cannot debug it by hand, is a liability rather than an asset.
+
+---
+
+## Standing decisions (not revisited)
+
+- **Solo builder, zero hand-written code.** All implementation is agent-driven; spec precision is
+  therefore the only lever.
+- **Session windows.** Claude window 1 05:45–10:45 (preflight), window 2 10:45–15:45 (build),
+  window 3 15:45–20:45 (polish, submission, judging). Codex reset #1 at 11:30 for the UI track;
+  **reset #2 held until after 16:00** as an emergency lifeline.
+- **Institutional users, not consumer.** Primary: agency rulemakers and legislative staff.
+  Secondary: legal aid, ombudsmen, oversight bodies. Explicitly *not* a benefits navigator —
+  CivicMesh already won Agentic AI in Spring occupying that lane.
+- **Deterministic trust boundary.** No LLM output activates a clause or decides eligibility. Ever.
+- **Feature freeze 16:30. Internal submit deadline 18:45.** Both hard.
+
+---
+
+## Open questions
+
+| # | Question | Owner | By |
+|---|---|---|---|
+| 1 | Is 40% Jac measured by GitHub Linguist? Does generated/config code count? | `#ask-an-organizer` | Early Sunday |
+| 2 | Does a Jac MCP server exist (`jac mcp --help`)? If so, wire into both agents. | Preflight | 10:45 |
+| 3 | Does the 10:30 briefing rubric differ from the Devpost criteria? | Briefing | 10:45 |
+| 4 | Verify the EAD citations (87 FR 26614, FR 2024-28584, FR 2025-19702) against primary sources | User | Before demo |

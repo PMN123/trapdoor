@@ -1,0 +1,27 @@
+# Local agent tooling — not submission code.
+# (Still read from disk by Claude Code / Codex regardless of git — ignoring only keeps commits clean.
+#  Remove these lines if you'd rather commit the agent setup, e.g. to show rigor to judges.)
+.claude/skills/
+AGENTS.md
+CLAUDE.md
+
+# Secrets — never commit. Checked before every push.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.toml
+
+# Jac build/runtime artifacts. `.jac/` holds the project venv and the PERSISTED
+# graph — committing it would leak demo state and skew GitHub's language bar
+# toward Python, which puts the >=40% Jac rule at risk.
+.jac/
+node_modules/
+dist/
+build/
+__pycache__/
+*.bak
+
+# macOS
+.DS_Store

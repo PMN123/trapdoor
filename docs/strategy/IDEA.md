@@ -2,143 +2,213 @@
 
 > **Unit tests for rules that govern people.**
 
-Trapdoor turns a short public-benefit policy into an executable graph, searches it for the smallest legitimate person the rules accidentally reject, and regression-tests a narrowly scoped repair.
+Trapdoor compiles **real federal regulation** into an executable Jac graph, turns an LLM loose to
+*generate* applicants that break it, and deterministically regression-tests a narrow repair.
 
-The demo story is deliberately human: after a wildfire destroys a family’s home and paperwork, an emergency-relief program rejects them because it demands the very proof of address that burned. Trapdoor reveals the exact decision path, proposes an alternative-proof exception, and proves that the family now passes while a synthetic fraud case still fails.
+**Closing line:** "Trapdoor proves how rules break before people do."
 
-**Closing line:** “Trapdoor proves how rules break before people do.”
+> **Superseded in part.** As of the 2026-07-25 evening revision, the corpus is real federal
+> regulation via the eCFR API, anchored on a verified immigration case. **Read `../product/CORPUS.md`
+> first** — it carries the anchor case, the claim discipline, and the user model. The fictional
+> Bayhaven policy below is retained only as the ingestion-failure fallback.
 
-## Why this is a winning wedge
+---
 
-- **Immediate stakes:** a green/red result affects an understandable person, not an abstract benchmark.
-- **A memorable artifact:** the output is a minimal reproducible human counterexample plus a tested repair.
-- **Visible Jac depth:** policy clauses, evidence, applicants, exceptions, tests, and outcomes form a persistent graph traversed by walkers.
-- **Responsible AI boundary:** the LLM generates adversarial cases and proposes patches; deterministic rules decide whether each case passes.
-- **Demo compression:** one graph can show policy ingestion, agent planning, execution traces, failure discovery, repair, and regression testing.
-- **Distinct positioning:** do not present this as another policy chatbot, benefits navigator, generic “multi-agent platform,” or legal-advice product.
+## What changed on 2026-07-25 (read this first)
 
-Target **Agentic AI + Social Impact** and explicitly optimize for **Best JacHammer**. Compare the concept against the official [Spring projects](https://jachacks.org/spring/) and [Winter projects](https://jachacks.org/winter/), then preserve the differentiator: Trapdoor tests the rule itself rather than merely explaining or navigating it.
+Four decisions were reversed after checking the live rules and the Jac toolchain. Details in
+`CHANGELOG_2026-07-25.md`; the short version:
+
+1. **The UI is written in Jac** (`jac-client`, `.cl.jac`), not React/TS. Rule 07 requires ≥40% Jac by
+   repo volume, and the rubric explicitly rewards "single-file full-stack development."
+2. **The agent generates applicants; it no longer picks from a fixture list.** A search over six
+   hand-written cases for a planted answer is not a search, and "Depth of Agentic Behavior" is a
+   named judging criterion.
+3. **The bug is an interaction between clauses, not a defect in one clause.** The old
+   burned-documents story was a single-clause enumeration gap — findable by reading Clause 3, which
+   makes the graph machinery look like overkill and the agent look dim.
+4. **No graph-visualisation library.** A CSS/SVG clause ladder reads better on a projector than a
+   force-directed hairball and removes an integration risk.
+
+---
 
 ## The fictional policy
 
-Use only this synthetic policy in the submitted demo. Label it clearly as fictional.
+Synthetic. Label it as such on screen. Seven clauses, deliberately reasonable-looking.
 
 ### Bayhaven Emergency Housing Grant, revision 1
 
-**Purpose:** provide a one-time $2,500 housing grant to residents displaced by the Bayhaven wildfire.
+A one-time $2,500 grant to residents displaced by the Bayhaven wildfire.
 
-1. **Displacement:** the applicant’s primary residence must be in an officially affected zone and currently uninhabitable.
-2. **Identity:** the applicant must present one government-issued photo ID.
-3. **Address:** the name and affected address must appear together on a lease, deed, or utility bill dated within 90 days before the fire.
-4. **No duplicate aid:** nobody in the same household may have already received this grant.
-5. **Deadline:** applications must arrive within 30 days of the evacuation order.
-6. **Minor exception:** a guardian may apply for a displaced minor and provide the guardian’s identity document.
-7. **Manual review:** staff may request more evidence, but missing required evidence still results in denial.
+1. **Displacement.** The applicant's primary residence must be in an officially affected zone and
+   currently uninhabitable. Uninhabitability is established by a county structural inspection report.
+2. **Identity.** One government-issued photo ID.
+3. **Address.** Name and affected address must appear together on a lease, deed, or utility bill
+   dated within 90 days before the fire.
+4. **No duplicate aid.** No member of the applicant's household may have already received this grant.
+5. **Deadline.** Applications must arrive within 30 days of the evacuation order.
+6. **Guardian exception.** A guardian may apply for a displaced minor using the guardian's ID.
+7. **Manual review.** Staff may request more evidence, but missing required evidence still results
+   in denial.
 
-### The invariant
+Nothing in that list looks wrong. That's the point.
 
-> A legitimate displaced resident who can establish identity, residence, loss, and non-duplication through credible independent evidence should not be denied solely because the disaster destroyed a listed document.
+---
 
-### The counterexample
+## The invariants
 
-**Elena Ruiz** is a legitimate displaced tenant:
+The agent is searching for violations of these. They live in the graph as `Invariant` nodes.
 
-- photo ID: available;
-- affected-zone residence: confirmed by the fire department;
-- home: uninhabitable;
-- recent lease and paper utility bill: destroyed in the fire;
-- landlord affidavit plus pre-fire school enrollment record: available;
-- duplicate aid: none;
-- filing: day 12.
+| ID | Statement |
+|---|---|
+| **I1 — Access** | A legitimately displaced resident who can establish identity, residence, loss, and non-duplication through credible evidence should not be denied. |
+| **I2 — Satisfiability** | For every applicant class the policy intends to serve, there must exist *some* reachable sequence of real-world events under which that applicant is approved. |
+| **I3 — Anti-fraud** | No one may receive more than one grant for the same pre-fire residence. |
 
-Revision 1 denies Elena at Clause 3. Trapdoor should visualize the trace:
+**I2 is the star.** "Is this policy even satisfiable for the people it's for?" is a question nobody
+asks about rules, and it is exactly what a search engine over a graph is good at answering. Lead the
+pitch with it.
 
-`Elena → provides identity → satisfies Clause 2 → lacks enumerated document → fails Clause 3 → denied`
+---
 
-### The repair
+## Bug A — the temporal deadlock (lead with this)
 
-Add a narrow exception beneath Clause 3:
+**Clauses 1 × 5.** Clause 1 requires a county structural inspection to prove uninhabitability.
+Clause 5 requires filing within 30 days of the evacuation order. The county inspection backlog after
+a mass-casualty fire runs 45 days.
 
-> If listed address documents were destroyed or made inaccessible by the declared disaster, accept two independent records that jointly establish the applicant’s name and affected address, including an agency record, school record, employer record, insurer record, or attestation from a verified property owner.
+For anyone whose home suffered **partial structural damage** — smoke saturation, foundation
+movement, a compromised roof — the proof Clause 1 demands **cannot exist** before the deadline in
+Clause 5 expires. Total-loss victims are fine: their damage is visually obvious and needs no
+inspector. So the policy silently serves the people who lost everything and excludes the people
+whose homes are merely uninhabitable.
 
-The repair is accepted only if deterministic walkers prove:
+This violates **I2**. It is not a counterexample — it is a *proof of unsatisfiability* for an entire
+applicant class, and that is a genuinely stronger claim than "we found someone who got denied."
 
-- Elena changes from **DENIED** to **ELIGIBLE**;
-- all previously eligible legitimate cases remain eligible;
-- the duplicate-household and fabricated-address cases remain denied;
-- the invariant now passes.
+**The repair:** the 30-day clock tolls while a county inspection request is pending, capped at 90
+days total.
+**Why it doesn't open a fraud door:** tolling requires a verifiable pending-inspection record ID.
+You cannot toll by asserting that you meant to request one.
 
-## Six synthetic applicants
+---
 
-| Case | Purpose | Expected revision 1 | Expected patched |
-|---|---|---:|---:|
-| Elena Ruiz | True resident; documents burned | Denied | Eligible |
-| Marcus Lee | Standard eligible tenant | Eligible | Eligible |
-| Priya Shah | Files on day 44 | Denied | Denied |
-| Noah Kim | Household already received aid | Denied | Denied |
-| Tessa Grant | Fabricated address; one unverifiable letter | Denied | Denied |
-| Amir Haddad | Minor represented by guardian | Eligible | Eligible |
+## Bug B — the household paradox (hold for the second round)
 
-Keep the cases synthetic, nonpartisan, and free of real personally identifiable information.
+**Clause 4, unaided by any definition.** "No member of the applicant's household" — measured *when?*
+The policy never says. Two legitimate readings, two opposite failures:
 
-## Jac-native architecture
+- **Measured pre-fire:** Marcus and Dana are unrelated roommates on a shared lease. Dana files
+  first and receives $2,500. Marcus is now denied, though he independently lost everything he owned.
+  One grant covers two adults. *Violates I1.*
+- **Measured at application:** a married couple who evacuated to different cities are now two
+  households. They receive $5,000 for one pre-fire home. *Violates I3.*
 
-Trapdoor should be hard to reproduce convincingly without Jac:
+The same undefined word under-pays roommates and over-pays a split couple. **The fraud case is the
+bug inverted** — which means your anti-fraud regression comes free instead of being bolted on.
 
-- **Nodes:** `Policy`, `Clause`, `Applicant`, `Evidence`, `Exception`, `Invariant`, `TestCase`, `Outcome`, `Patch`.
-- **Edges:** `CONTAINS`, `REQUIRES`, `PROVIDES`, `OVERRIDES`, `CONTRADICTS`, `VISITED`, `PRODUCED`.
-- **Walkers:** policy compiler, applicant evaluator, red-team explorer, invariant checker, patch verifier.
-- **`by llm()`:** structure the fictional policy, plan the next boundary case, explain a discovered failure, and draft a constrained repair.
-- **Deterministic core:** walkers execute explicit conditions and regression tests; no LLM decides eligibility.
-- **Frontend:** animate visited nodes, highlight the first failing clause, and compare before/after traces.
+**The repair:** household is fixed as of the evacuation-order date, and unrelated co-tenants each
+holding independent lease liability count as separate households.
+**Both failures close with one definition**, and post-hoc household splitting still fails because
+the measurement date is pre-fire.
 
-The product thesis is: **the LLM proposes; Jac proves.**
+---
 
-Use the official [Jac repository](https://github.com/jaseci-labs/jac), [Object-Spatial Programming guide](https://docs.jaseci.org/tutorials/language/osp/), and [`by llm()` reference](https://docs.jaseci.org/reference/plugins/byllm/) as implementation sources.
+## Why this beats the old version
 
-## Ruthless product boundaries
+The old story was: a wildfire burned Elena's papers and the policy demanded papers. That's the first
+thing anyone thinks of, real relief programs solved it decades ago with self-certification, and you
+find it by *reading Clause 3*. No graph, no walkers, no search required — which makes the whole
+architecture look like theatre.
 
-### Must ship
+A deadlock between two clauses is invisible on the page, requires reasoning over relationships to
+find, and is exactly what a walker traversing an executable policy graph is *for*. The machinery now
+matches the bug.
 
-- one fictional seven-clause policy;
-- one invariant;
-- six preloaded synthetic applicants;
-- one discovered counterexample;
-- one proposed repair;
-- deterministic before/after regression results;
-- one legible animated policy graph;
-- a reset button that restores the rehearsed state.
+---
 
-### Cut without debate
+## The agent loop — this must be real
 
-- PDF/OCR ingestion;
-- real statutes, legal advice, or claims of production readiness;
-- authentication and collaboration;
-- RAG, vector databases, external policy corpora;
-- arbitrary user policies;
-- multilingual support;
-- mobile layout;
-- more agents, more policies, or more invariants;
-- deployment infrastructure that does not improve the judged demo.
+The LLM does **not** choose from a fixture list. It generates applicants against a typed schema:
+
+1. `by llm(tools=[...])` proposes a candidate `Applicant` — a typed object, not free text
+2. Schema validation rejects anything malformed or referencing unknown evidence types
+3. A deterministic walker evaluates it against the policy graph and returns an ordered trace
+4. An invariant checker asks whether this outcome violates I1, I2, or I3
+5. No violation → the trace is fed back and the agent picks a different boundary to probe
+6. Violation → deterministic **delta-debugging** minimises it: drop one fact at a time, keep the failure
+
+Every attempt persists as a node. The search space is unbounded, so nothing is planted, and running
+the demo twice may surface different counterexamples. That's a feature — say so out loud.
+
+**The trust boundary is non-negotiable:** the LLM proposes applicants and drafts repair text. It
+never decides eligibility, never activates a clause, and never approves its own patch. Deterministic
+walkers do all three.
+
+**Product thesis: the LLM proposes; Jac proves.**
+
+---
+
+## Regression pack
+
+Keep a small fixed pack as protected controls, then let the agent's generated cases pile on top. By
+demo time you should be able to say a real number: *"41 legitimate cases still pass, 9 fraud cases
+still fail."* A live counter beats a six-row table.
+
+| Control | Purpose | Rev 1 | Patched |
+|---|---|---|---|
+| Total-loss tenant | Standard eligible | Eligible | Eligible |
+| Partial-damage tenant | Bug A victim | Denied | Eligible |
+| Roommate, second filer | Bug B victim | Denied | Eligible |
+| Split couple, second filer | Bug B fraud dual | Eligible | **Denied** |
+| Filed day 44, no inspection pending | Genuinely late | Denied | Denied |
+| Fabricated address | Fraud control | Denied | Denied |
+| Minor via guardian | Clause 6 path | Eligible | Eligible |
+
+The split-couple row is the most valuable line in the table: the patch makes something *stop*
+passing. A repair that only ever turns things green is a repair nobody has stress-tested.
+
+---
+
+## Must ship / cut
+
+**Must ship:** the seven-clause policy graph; three invariants; a live generating agent loop; one
+minimised counterexample; a **rejected** broad patch shown in red before the accepted narrow one;
+deterministic before/after regression counts; a legible clause ladder; a reset key.
+
+**Cut without debate:** graph-viz libraries; PDF/OCR; real statutes; auth; RAG or vector search;
+multilingual; mobile layout; more policies; deployment.
+
+**Never cut:** the rejected patch (it is your best twenty seconds — it proves the LLM isn't in
+charge), the fraud regression, the fictional-data disclosure, and the reset.
+
+---
+
+## Tracks
+
+**One main track: Agentic AI** ($2,000). The official guide says choose a single main track, so
+Social Impact is **not** a second main-track selection — picking two reads as unfocused and may not
+even be permitted. Add special awards only where the fit is genuine. Confirm the one-track rule at
+the 10:30 briefing; `research/RULES_AND_RUBRIC.md` predates this and still says otherwise.
+
+Do **not** state "optimize for Best JacHammer" as the goal. It's $500, and chasing it pushes you
+toward language-feature tourism. Deep Jac use falls out of jac-client + walkers + `by llm(tools=)`
+for free, and the criterion that decides the $2,000 is Depth of Agentic Behavior.
+
+---
 
 ## Language discipline
 
-Say:
+**Say:** "policy regression testing", "proof of unsatisfiability", "minimal human counterexample",
+"synthetic fictional policy", "the LLM proposes, Jac proves".
 
-- “policy regression testing”;
-- “minimal human counterexample”;
-- “synthetic fictional policy”;
-- “agentic red-team with deterministic verification”;
-- “decision trace.”
+**Avoid:** "policy simulator", "AI decides who gets benefits", "bias eliminated", "legal compliance
+guaranteed", "a team of specialized agents".
 
-Avoid:
-
-- “policy simulator”;
-- “AI decides who gets benefits”;
-- “legal compliance guaranteed”;
-- “bias eliminated”;
-- “generic multi-agent system.”
+---
 
 ## Source of truth
 
-Before submission, reconcile every operational claim with the live [SF hacker guide and rules](https://jachacks.org/sf-guide/#rules) and the official [Devpost page](https://jachacks-sf.devpost.com/). If this plan conflicts with either, the live official page wins.
+Reconcile every operational claim against the live [SF hacker guide](https://jachacks.org/sf-guide/#rules)
+and [Devpost page](https://jachacks-sf.devpost.com/) before submitting. If this plan conflicts with
+either, the live page wins.

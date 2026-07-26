@@ -1,204 +1,188 @@
-# Trapdoor Build-Day Plan
+# Build Day — Sunday, July 26
 
-**Operating window:** 10:45 AM–7:15 PM.  
-**Hard rule:** a stable, recordable vertical slice beats an ambitious half-product.
+**Solo. Zero hand-written code. Three Claude windows, two Codex resets, $100 of API credit.**
 
-Use the live [SF guide and rules](https://jachacks.org/sf-guide/#rules) and [Devpost page](https://jachacks-sf.devpost.com/) as the final authority for timing, eligibility, submission fields, and video requirements.
+Phases and prompts live in `AGENT_PLAYBOOK.md`. This file is the clock, the checkpoints, and the
+things that will bite you.
+
+---
+
+## Scope is locked elsewhere — `AGENT_PLAYBOOK.md` → "Binding build-day scope"
+
+**Single source of truth for *what* ships: the binding-scope block at the top of
+`AGENT_PLAYBOOK.md`.** One historical, source-cited **EAD retrodiction** (`8 CFR 274a.13` at
+**T = 2022-01-01**), one planning agent, deterministic minimisation and regression, no hit rate, no
+current-rule prediction. Where any other doc disagrees, the playbook wins. Do not reopen at 10:45.
+
+These files still carry **superseded** framings — treat them as roadmap or Q&A material, never as
+the demo:
+
+| File | Stale framing | Status |
+|---|---|---|
+| `IDEA.md` | Bayhaven, Bug A + Bug B | Fixture fallback only, per playbook |
+| `CORPUS.md`, `BACKTEST.md` | 8 titles, ~1,000 sections, hit rate | **Cut.** Roadmap answer, not a claim |
+| `product/CASE_LIBRARY.md` Tier 0 | Medicaid IFC as the live "beat 2" | **Cut from the demo.** Q&A / roadmap only |
+| `product/AGENTIC_DESIGN.md` | Six named agent roles, pattern-library learning curve | One agent ships; don't claim six |
+
+Verified 26 July, 00:40 — facts you may say on stage:
+
+- The `2022-01-01` eCFR snapshot of `8 CFR 274a.13` genuinely still reads **"180 days"**.
+- eCFR XML embeds `<XREF>Link to an amendment published at …</XREF>` plus `EFFDNOTE`/`CITA` blocks
+  **inside clause text** (5 and 12 respectively in part 274a). Phase 0 strips them — that strip is
+  what makes the blinding claim true rather than decorative.
+- If Medicaid comes up in Q&A: FR **2026-11094**, effective **31 July 2026**, comments close
+  **31 July 2026**, states implement by **1 January 2027**. Not "December 2026", and do not say
+  nobody has been affected.
+
+---
+
+## The real day
+
+The old plan stopped at 7:15. The event runs to 9:30 and **the top teams demo twice.** Budget energy
+and battery accordingly.
+
+| Time | What | Note |
+|---|---|---|
+| 6:30–8:15 | Preflight (`PREFLIGHT.md`) | **Self-serve — send Claude no messages.** The 5h clock starts on your first one. |
+| **8:15** | Claude window 1 opens | Deliberate start, anchored so window 3 opens fresh at 6:15 PM. |
+| 8:00–10:00 | Check-in, breakfast | Bring photo ID. |
+| 10:00–10:30 | Keynote — Prof. Jason Mars | |
+| 10:30–10:45 | Briefing | **Rubric is released here and on Discord.** Write it down; it supersedes the Devpost text. |
+| **10:45** | **Hacking opens** | First commit. Window 1 carries you to 1:15 PM. |
+| 11:00–12:00 | Jac Workshop — "DON'T SKIP THIS" | See below. |
+| 11:30 | Codex reset #1 → UI track | Parallel with Claude on the engine. |
+| 1:00–2:15 | Lunch | Eat at the keyboard. |
+| 3:30–4:30 | Career AMA | Skip. |
+| 4:30–5:30 | YC workshop | Skip. |
+| **4:30** | **Feature freeze** | Hard. No exceptions. |
+| **5:50** | **Partial submission checkpoint** | Draft on Devpost or you may not be judged. |
+| **6:45** | **Internal submit deadline** | Not 7:15. |
+| **7:15** | Submissions close — hard | Late = ineligible. |
+| 7:30–8:15 | Demos, 4 min, parallel groups | |
+| 8:45–9:15 | **Second-round demos** | Top teams. Bug B is your ammunition here. |
+| 9:30 | Closing ceremony | |
+
+### The workshop question
+
+The plan collides with the 11:00–12:00 Jac workshop. Decide by preflight scorecard:
+
+- **All smoke tests passed →** skip it, but have Claude working while you're building. Consider
+  dropping in for the last fifteen minutes for Q&A.
+- **Any smoke test failed →** go. An hour with a mentor who knows the compiler beats four hours of
+  an agent guessing. Mentors and organizers are in that room, and organizers run judging.
+
+Either way, being seen once is worth something. You're solo — nobody else will represent you.
+
+---
 
 ## Definition of done
 
-By feature freeze, one uninterrupted path must:
+By 4:30, one uninterrupted run must:
 
-1. load the fictional Bayhaven policy;
-2. display its Jac graph;
-3. evaluate six synthetic applicants;
-4. show Elena denied at Clause 3;
-5. run or replay the agentic counterexample search;
-6. show the narrow repair;
-7. deterministically rerun all cases;
-8. show Elena pass while duplicate/fraud cases still fail;
-9. reset to the opening state.
+1. load the Bayhaven policy graph
+2. run the agent live, generating applicants nobody wrote in advance
+3. surface an invariant violation
+4. minimise it to a smallest failing fact set
+5. **reject** a broad patch, naming the fraud case that would slip through
+6. accept a narrow patch
+7. re-run every case deterministically and update the counts
+8. reset with one keypress
 
-## Exact schedule
+If you can do that once, you can do it four times for judges.
 
-| Time | Objective | Exit condition |
-|---|---|---|
-| 10:45–11:00 | Lock thesis and scope | Everyone can repeat: “The LLM proposes; Jac proves.” Must/cut lists accepted. |
-| 11:00–11:20 | Define demo contract | Seven clauses, six cases, expected outcomes, invariant, repair, and click path frozen. |
-| 11:20–11:45 | Skeleton and data model | App starts; node/edge/walker types exist; fictional fixtures load. |
-| 11:45–12:30 | Deterministic evaluator | Baseline matrix is correct; Elena fails specifically at Clause 3. |
-| 12:30–1:00 | Graph trace | Clicking an applicant shows visited clauses and first failure. |
-| 1:00–1:20 | Working lunch and integration | Main demo path is runnable on one machine; blockers ranked. |
-| 1:20–2:05 | Agentic red-team | `by llm()` or cached equivalent chooses the document-loss boundary and returns Elena’s counterexample. |
-| 2:05–2:35 | Patch proposal | Exception text and graph diff render; no autonomous approval claim. |
-| 2:35–3:10 | Regression verifier | All six before/after outcomes and invariant status are deterministic and correct. |
-| 3:10–3:40 | Visual polish | One high-contrast graph, readable trace, result matrix, patch diff, and reset control. |
-| 3:40–4:05 | Full integration | Clean checkout/run instructions work; model failure has a cached fallback. |
-| 4:05–4:30 | Test and bug triage | Three consecutive successful end-to-end runs; only demo-blocking bugs remain open. |
-| **4:30** | **Feature freeze** | No new features, dependencies, architecture changes, or copy concepts. |
-| 4:30–4:50 | Submission draft | Title, description, track, stack, repo link placeholder, and credits entered/saved. |
-| 4:50–5:10 | Script rehearsal | 90-second and three-minute versions each land within five seconds of target. |
-| 5:10–5:20 | Capture assets | Screenshots, architecture still, and backup demo state saved. |
-| 5:20–5:45 | Record video | At least two clean takes; best take chosen and checked with sound. |
-| **5:50** | **Draft submission safety checkpoint** | A valid draft with the video and required fields is saved before further polish. |
-| 5:50–6:10 | Final technical QA | Fresh start, reset, offline/cached path, links, and repository visibility verified. |
-| 6:10–6:30 | Live pitch rehearsal | Three timed runs; handoffs and failure recovery rehearsed. |
-| 6:30–6:45 | Submission proofread | Claims, fictional-data disclosure, track, team, links, and acknowledgments correct. |
-| **6:45** | **Internal submit deadline** | Submit the complete entry; capture confirmation. |
-| 6:45–7:00 | Buffer and verify | Reopen entry, test video and repo access, save confirmation screenshots. |
-| 7:00–7:10 | Only critical corrections | Fix only broken links, missing required fields, or inaccessible media. |
-| **7:15** | **Absolute stop** | No edits; retain local and submission backups. |
-
-If an official deadline is earlier than this plan, move every checkpoint earlier immediately.
-
-## Workstream ownership
-
-### Solo builder
-
-Work in this order only:
-
-1. fixtures and deterministic evaluator;
-2. traceable graph;
-3. hard-coded/cached red-team result;
-4. patch and regressions;
-5. UI polish;
-6. live model call if time remains;
-7. submission and recording.
-
-### Two people
-
-- **Builder A — Jac/core:** schema, fixtures, walkers, evaluator, regressions, model integration.
-- **Builder B — product/demo:** UI, graph rendering, copy, fallback states, scripts, submission.
-- Integrate at 1:00, 3:40, and 4:05; do not wait until feature freeze.
-
-### Three people
-
-- **Jac lead:** graph model, walkers, `by llm()`, instrumentation.
-- **Frontend/demo lead:** graph, trace, matrix, patch diff, reset/fallback.
-- **Product/QA lead:** fixtures, acceptance tests, scripts, video, rules, submission.
-- Product/QA may stop new work that threatens the recorded vertical slice.
-
-### Four people
-
-- **Jac/runtime lead**
-- **Frontend/visual lead**
-- **Agent/test lead**
-- **Pitch/submission/QA lead**
-
-The fourth person is not a second product manager: they own agent behavior, synthetic cases, invariant tests, cached responses, and integration support until feature freeze.
+---
 
 ## Checkpoint cuts
 
-### If behind at 12:30
+Check the clock, not your optimism.
 
-- use a fixed graph layout;
-- remove policy-text editing;
-- show only the six preloaded cases;
-- prioritize the deterministic Elena trace.
+| At | If behind, cut |
+|---|---|
+| 12:00 | Bug B. One bug, flawless. |
+| 1:30 | The live agent loop → deterministic search over generated combinations. Keep generation, lose byLLM points. **Decide here, not at 4:00.** |
+| 2:45 | The minimiser. Show the raw counterexample. |
+| 3:30 | UI polish → plain styled panels, no animation. |
+| 4:00 | All model/network integration. Lock the happy path. |
 
-### If behind at 2:00
+**Never cut:** graph semantics and walkers, the live generation step, the rejected patch, the fraud
+regression, the fictional-data disclosure, the reset, the video, the submission.
 
-- cache the red-team output;
-- remove iterative agent animation;
-- keep one visible tool choice and one returned counterexample;
-- preserve a genuine `by llm()` code path for technical inspection if it works.
-
-### If behind at 3:00
-
-- hard-code the one patch candidate;
-- eliminate patch editing;
-- render the repair as a graph/text diff;
-- keep deterministic before/after regressions.
-
-### If behind at 4:00
-
-- stop model/network integration;
-- lock the happy path;
-- replace graph animation with static highlighting;
-- repair only crashes, incorrect outcomes, or unreadable visuals.
-
-### Never cut
-
-- Jac graph semantics and walkers;
-- Elena’s exact failing path;
-- before/after deterministic proof;
-- fraud and duplicate negative controls;
-- fictional/synthetic disclosure;
-- reset and demo fallback;
-- submission/video completion.
-
-## Technical acceptance tests
-
-- Baseline expected outcomes match the six-case table in `IDEA.md`.
-- Elena fails only because Clause 3 rejects her alternative evidence.
-- The repair is scoped to disaster-caused document loss and requires two independent sources.
-- Patched outcomes change Elena and no unintended case.
-- Every result exposes visited clause IDs and a reason.
-- Agent output cannot directly mutate the approved active policy.
-- The same fixtures produce the same result on repeat runs.
-- App launch and demo reset need no manual database edits.
-- Cached fallback works without network access.
-
-## Submission copy skeleton
-
-**Name:** Trapdoor  
-**Tagline:** Unit tests for rules that govern people.  
-**One-liner:** Trapdoor uses a Jac-native agent to find minimal human counterexamples in policy graphs and deterministic walkers to regression-test narrow repairs.  
-**Disclosure:** All policies, applicants, evidence, and outcomes in the demo are fictional and synthetic. Trapdoor is a prototype, not legal advice or an automated eligibility authority.
-
-**Core technology bullets:**
-
-- typed graph of policies, clauses, evidence, tests, and outcomes;
-- walkers that execute decisions and preserve auditable traces;
-- `by llm()` red-team planning and constrained patch generation;
-- deterministic invariant and regression verification;
-- before/after interactive graph.
+---
 
 ## Submission checklist
 
-### Rules and eligibility
+**Rules and eligibility**
 
-- [ ] Re-read the live [rules](https://jachacks.org/sf-guide/#rules).
-- [ ] Verify eligible tracks/prizes and team-size limits.
-- [ ] Confirm what must be built during the event.
-- [ ] Identify all reused code, libraries, assets, and AI services.
-- [ ] Confirm repository-access requirements before changing visibility.
+- [ ] ≥40% of repo is Jac — check GitHub's language bar before submitting
+- [ ] Repo is **public**
+- [ ] All commits timestamped inside 10:45 AM–7:15 PM
+- [ ] Starred [github.com/jaseci-labs/jac](https://github.com/jaseci-labs/jac) *(on the official checklist)*
+- [ ] **One main track: Agentic AI.** The guide says pick a single main track — do not also select
+      Social Impact as a main track. Add genuine special awards only. Confirm at the 10:30 briefing;
+      `research/RULES_AND_RUBRIC.md` still records "no one-track restriction" and is out of date.
 
-### Repository
+**Repository**
 
-- [ ] README explains problem, demo, Jac architecture, setup, and limitations.
-- [ ] License/attributions are accurate.
-- [ ] No secrets, tokens, `.env` files, real personal data, or generated bulk files are committed.
-- [ ] Fresh-clone launch instructions are tested.
-- [ ] Required judges can access the repository.
-- [ ] Final commit hash is recorded in the submission notes.
+- [ ] README: problem, demo, Jac architecture, setup, limitations
+- [ ] Repo flipped **public** (it is private as of 26 July 00:40 — `gh repo edit --visibility public`)
+- [ ] No `.env`, keys, or tokens committed — **check this twice, you exported an API key today**.
+      `.gitignore` now covers `.env*`, `*.pem`, `*.key`, and `.jac/`; verify with `git status` before
+      every push and never `git add -f` a build directory.
+- [ ] Fresh-clone launch instructions actually tested
+- [ ] Pre-event research Markdown clearly labelled as planning, not implementation
 
-### Product
+**Product**
 
-- [ ] One-click reset works.
-- [ ] Fictional/synthetic disclosure is visible.
-- [ ] Baseline and patched matrices are correct.
-- [ ] Agent/model outage fallback works.
-- [ ] Text and graph are legible on a projector.
-- [ ] No unsupported legal, fairness, or production-readiness claim remains.
+- [ ] Reset tested **three times in a row from a dirty state**, not once. `jac run` persists the root
+      graph in `.jac/` and re-runs *accumulate* nodes — a reset that looks fine on the first press can
+      show duplicated applicants or stale counts on the third. Verify counts return to baseline
+      exactly each time.
+- [ ] Model warmed before recording **and** before judging (`ollama ps` must show qwen3.6 resident)
+- [ ] "Fictional policy · synthetic applicants" visible on screen
+- [ ] Counts correct in both baseline and patched runs
+- [ ] Model-outage fallback works
+- [ ] Legible from twelve feet
+- [ ] No unsupported legal, fairness, or production-readiness claims
 
-### Video and pitch
+**Video and pitch**
 
-- [ ] Video duration and format match the live [Devpost requirements](https://jachacks-sf.devpost.com/).
-- [ ] Opening states the problem within eight seconds.
-- [ ] Actual working product appears, not only slides.
-- [ ] Jac graph, walkers, and `by llm()` are explicitly demonstrated.
-- [ ] Sound, resolution, link permissions, and playback are verified.
-- [ ] Backup local video and three key screenshots exist.
+- [ ] 1:30, matches live Devpost requirements
+- [ ] Problem stated within eight seconds
+- [ ] Working product on screen, not slides
+- [ ] Graph, walkers, and `by llm()` explicitly shown
+- [ ] Audio checked, link works signed-out
+- [ ] Local backup + three screenshots
 
-### Final submission
+---
 
-- [ ] Project name, tagline, description, track, team, and technologies are complete.
-- [ ] Demo/repository/video links work in a signed-out or judge-equivalent view.
-- [ ] Credits and disclosures are included.
-- [ ] Submission confirmation is captured.
-- [ ] No changes are made after the official deadline.
+## Things that will bite you
+
+- **`pip install jac` is a name-squat.** Use the install script. See `JAC_GROUND_TRUTH.md` §1.
+- **Jac needs Python 3.12+.**
+- **You exported an API key.** It must not reach the repo.
+- **The rubric changes at 10:30.** The Devpost criteria are what's published now; the briefing
+  releases the real one. Adjust rather than assuming your research holds.
+- **Fort Mason is cold and windy.** Bring a jacket regardless of forecast.
+- **Solo means no one covers for you.** Every break is the project stopping. Front-load the hard
+  parts; the afternoon is for things you can do tired.
+- **Parallel-group judging** means your judges may not see the other strong projects. Pitch as if
+  yours is the only one they'll remember, because for them it might be.
+
+---
+
+## One question for `#ask-an-organizer`
+
+Ask exactly this, early:
+
+> "Is the 40% Jac threshold measured by GitHub Linguist, and does generated or config code count
+> toward the total?"
+
+It's the only open question with a decision attached. The Saturday/Sunday discrepancy is a typo, and
+3-vs-4 minutes is already resolved: build three minutes of content, hold the fourth for questions.
+
+---
 
 ## Final operating principle
 
-At every decision, ask: **Does this make the judge understand the failure, see Jac’s role, or trust the repair?** If not, cut it.
+At every decision ask: **does this make the judge understand the failure, see Jac's role, or trust
+the repair?** If not, cut it.

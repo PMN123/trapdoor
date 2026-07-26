@@ -1,26 +1,33 @@
 # Trapdoor Architecture
 
-## Product contract
-
-Trapdoor turns a small, synthetic emergency-aid policy into executable graph state, searches for the smallest legitimate applicant the policy wrongly rejects, proposes a narrow repair, and replays regression cases. Its core promise is:
-
 > The LLM proposes; deterministic Jac walkers decide and explain.
 
-The hackathon build is a planning and demonstration tool, not a legal decision-maker. The demo uses one curated fictional policy so every result is reproducible.
+A prototype policy-testing instrument, not a legal decision-maker. One curated fictional policy so
+every result is reproducible; an unbounded generated case space so nothing is planted.
 
-## Why Jac is essential
+Verified Jac syntax for everything below: `../JAC_GROUND_TRUTH.md`.
 
-Jac is not a transport layer around an LLM. Persistent graph state represents the policy and cases; walkers execute and expose rule paths; `by llm()` performs bounded semantic work that would otherwise be impractical.
+---
 
-| Layer | Responsibility | Authoritative? |
+## Stack — one language, top to bottom
+
+| Layer | Implementation | Authoritative? |
 |---|---|---|
-| Jac graph | Policy clauses, precedence, evidence, applicants, cases, findings, and candidate patches | Yes, after validation |
-| Deterministic walkers | Evaluate cases, record traces, minimize failures, and run regressions | Yes |
-| `by llm()` planner | Select the next boundary condition worth testing | No |
-| `by llm()` repair proposer | Draft the smallest exception or alternate-evidence rule | No |
-| UI | Animate the visited path and compare before/after outcomes | Read-only |
+| UI | `.cl.jac` components (jac-client → React), Tailwind | No — read-only |
+| Transport | `walker:pub` endpoints, auto-generated | — |
+| Domain state | Persistent Jac graph rooted at `root` | **Yes**, after validation |
+| Decision logic | Deterministic walkers | **Yes** |
+| Case generation | `by llm(tools=[...])` red-team | No |
+| Repair drafting | `by llm()` → typed `PatchCandidate` | No |
 
-Primary references: [Jac repository](https://github.com/jaseci-labs/jac), [Object-Spatial Programming](https://docs.jaseci.org/tutorials/language/osp/), and [`by llm()`](https://docs.jaseci.org/reference/plugins/byllm/).
+**Everything is Jac.** No React/TS files, no FastAPI, no hand-written fetch calls. This satisfies
+rule 07 (≥40% Jac) with enormous margin and directly targets the rubric line rewarding *"single-file
+full-stack development."*
+
+**No graph-visualisation library.** A CSS/SVG clause ladder is more legible on a projector than a
+force-directed layout and removes an integration risk on a day with no slack.
+
+---
 
 ## Graph model
 
@@ -28,83 +35,87 @@ Primary references: [Jac repository](https://github.com/jaseci-labs/jac), [Objec
 |---|---|
 | `Policy` | Versioned root for the fictional policy |
 | `Clause` | Atomic, source-addressable rule |
-| `EvidenceType` | Acceptable proof such as lease, utility bill, or attestation |
-| `Applicant` | Synthetic facts only |
-| `TestCase` | Expected eligibility and abuse-control expectation |
-| `Outcome` | Pass/fail, reason, and ordered trace |
-| `Finding` | Reproducible counterexample plus violated invariant |
-| `PatchCandidate` | Staged change; never active on creation |
+| `EvidenceType` | Lease, deed, utility bill, inspection report, attestation |
+| `Applicant` | Synthetic facts only — generated or seeded |
+| `Invariant` | I1 access, I2 satisfiability, I3 anti-fraud |
+| `Attempt` | One red-team iteration; forms the agent's memory |
+| `Outcome` | Verdict, ordered trace, first failing clause, reason |
+| `Finding` | Minimised counterexample + violated invariant |
+| `PatchCandidate` | Staged change — **never active on creation** |
 
-Typed relationships carry semantics: `CONTAINS`, `REQUIRES`, `SATISFIED_BY`, `OVERRIDES`, `CONTRADICTS`, `TESTS`, `PRODUCED`, and `PATCHES`. Every clause retains a source label so the UI can show exactly why an outcome occurred.
+Edges carry semantics: `CONTAINS`, `REQUIRES`, `SATISFIED_BY`, `OVERRIDES`, `TOLLS`, `TESTS`,
+`PRODUCED`, `PATCHES`. Every clause keeps a source label so the UI can show exactly why an outcome
+occurred.
 
-## Execution flow
+`root` persistence is the point — attempts and outcomes accumulate across the demo, so the agent has
+real memory rather than a fresh context each call.
 
-```mermaid
-flowchart LR
-    P["Curated fictional policy"] --> G["Validated Jac policy graph"]
-    G --> E["Deterministic evaluation walker"]
-    L["by llm() red-team planner"] -->|bounded scenario proposal| V["Schema and invariant validator"]
-    V -->|accepted synthetic case| E
-    E --> T["Ordered rule trace"]
-    T --> M["Deterministic counterexample minimizer"]
-    M --> F["Replayable finding"]
-    F --> R["by llm() repair proposal"]
-    R --> S["Staged patch graph"]
-    S --> X["Regression walker"]
-    G --> X
-    X -->|all invariants hold| A["Approved before/after comparison"]
-    X -->|any invariant fails| Q["Rejected patch with trace"]
+---
+
+## Walkers
+
+1. **`Evaluate`** — carries an `Applicant` through clauses in fixed precedence order, reports an
+   `Outcome` with the ordered trace and first failing clause. Deterministic: same input, same trace.
+2. **`CheckInvariants`** — tests an `Outcome` against I1/I2/I3.
+3. **`Minimise`** — delta-debugging. Removes one fact at a time, keeps the removal if the violation
+   survives. **No LLM in this loop** — it's a real algorithm and it should look like one.
+4. **`Regress`** — replays every stored case against baseline and staged patch.
+5. **`Explain`** — serialises only facts already present in the trace. Never invents a reason.
+
+---
+
+## The agent loop
+
+```
+red_team(goal) by llm(tools=[evaluate_applicant, check_invariants, list_prior_attempts])
+     │
+     ├─ proposes a typed Applicant  ──►  schema validation  ──►  reject if malformed
+     │                                                            or unknown evidence ID
+     ├─ calls Evaluate  ──►  ordered trace
+     ├─ calls CheckInvariants
+     │
+     ├─ no violation  ──►  persist Attempt, read trace, probe a different boundary
+     └─ violation     ──►  Minimise (deterministic)  ──►  Finding
+                                    │
+                       propose_patch by llm()  ──►  PatchCandidate (staged, inactive)
+                                    │
+                              Regress  ──┬── all invariants hold  ──►  accepted, activate
+                                         └── any fraud case passes ──►  REJECTED, show trace
 ```
 
-Planned walkers:
+Capped at 20 iterations. Every `Attempt` persists. The search space is unbounded, so repeated runs
+may find different counterexamples — say that out loud in the demo, it's evidence the search is real.
 
-1. **Evaluate** traverses clause precedence and evidence relationships in a fixed order.
-2. **Red-team** exposes bounded tools to the `by llm()` planner: create a schema-valid case, evaluate it, and inspect the trace.
-3. **Minimize** removes facts one at a time while preserving the failure, yielding a minimal counterexample.
-4. **Regress** evaluates all legitimate and abuse cases against the baseline and staged patch.
-5. **Explain** serializes only facts already present in the trace; it does not invent reasons.
+---
 
-## Deterministic trust boundary
+## Trust boundary — non-negotiable
 
-```mermaid
-flowchart TB
-    subgraph U["Untrusted / non-authoritative"]
-        I["Policy text input"]
-        BP["by llm() boundary-case proposal"]
-        RP["by llm() repair proposal"]
-    end
+- No LLM output activates, deletes, or rewrites an authoritative `Clause`.
+- Same graph version + same case ⇒ same outcome and same ordered trace.
+- A repair is accepted only if: the target case flips to eligible, **all** previously-eligible cases
+  remain eligible, and **all** fraud controls remain denied.
+- Unknown or contradictory facts resolve to `NEEDS_REVIEW` — never silent approval or denial.
+- Every result names the graph version, case version, and visited clause IDs.
 
-    subgraph B["Trust boundary"]
-        SV["Strict schema validation"]
-        WL["Allowed mutation and tool list"]
-        IV["Policy invariants"]
-    end
+The rejected broad patch exists to make this boundary visible. Build it deliberately.
 
-    subgraph A["Authoritative"]
-        VG["Versioned Jac graph"]
-        DW["Deterministic walkers"]
-        RT["Replayable trace and regression result"]
-    end
+---
 
-    I --> SV
-    BP --> SV
-    RP --> SV
-    SV --> WL --> IV
-    IV -->|accepted| VG --> DW --> RT
-    IV -->|rejected| RJ["Visible rejection; no graph activation"]
-```
+## Failure semantics
 
-Non-negotiable invariants:
+| Condition | Behaviour |
+|---|---|
+| Invalid LLM schema | Reject, log a concise reason, offer the cached candidate |
+| Unknown clause/evidence ID | Reject without mutating the active graph |
+| Contradictory applicant facts | `NEEDS_REVIEW`, show the conflicting nodes |
+| Traversal cycle without terminal | Stop at bounded depth, mark policy invalid |
+| Regression disagreement | Keep baseline active, show first failing trace |
+| Missing model or network | Continue deterministic replay, disclose the proposal is cached |
 
-- No LLM output directly activates, deletes, or rewrites an authoritative clause.
-- The same graph version and case produce the same outcome and ordered trace.
-- A repair is accepted only if the target legitimate case passes, all protected legitimate cases still pass, and every abuse-control case still fails.
-- Unknown or contradictory facts resolve to `needs review`, never silent approval or denial.
-- Every result names the graph version, test-case version, and visited clauses.
+---
 
-## Demo-sized system boundary
+## Out of scope
 
-The winning slice is one seven-clause fictional disaster-relief policy, six synthetic applicants, one fairness invariant, one minimal counterexample, one rejected broad patch, and one accepted narrow patch. The only live generative actions are scenario selection and repair drafting; deterministic replay remains available if the model is slow.
-
-Out of scope: PDF/OCR ingestion, real government policy, authentication, legal advice, arbitrary policy compilation, external case data, multilingual support, collaboration, and autonomous deployment.
-
+PDF/OCR ingestion, real government policy, authentication, legal advice, arbitrary policy
+compilation, external case data, multilingual support, collaboration, autonomous deployment, and any
+graph-rendering dependency.
