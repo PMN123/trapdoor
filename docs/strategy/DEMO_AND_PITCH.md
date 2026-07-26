@@ -55,7 +55,14 @@ One story: **a real federal rule was impossible to satisfy for people who had do
 an agent discovered it without being told and without being allowed to see the fix, and the repair it
 proposed is the one the government actually made.**
 
-Solo presenter. You drive and narrate simultaneously — rehearse the hands, not just the words.
+**Two people, one voice.** P1 drives and narrates simultaneously — rehearse the hands, not just the
+words. P2 does **not** co-present: two narrators on a four-minute demo reads as an unrehearsed team.
+P2 resets the graph to opening state between judging groups, watches the clock, and takes Q&A on
+roadmap and Jac internals *after* P1 stops talking at 4:00. Judging runs in parallel groups, so the
+reset between groups is real work and it is what the second pair of hands is for.
+
+Rules note: at least one team member must be present for live judging. Both are checked in, so both
+should be at the table — including the 8:45 second round.
 
 ---
 

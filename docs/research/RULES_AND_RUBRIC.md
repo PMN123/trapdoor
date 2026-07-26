@@ -6,6 +6,13 @@ Scope: organizer-published JacHacks pages and the organizer-managed Devpost list
 
 > This is a research summary, not an organizer ruling. The official pages contain unresolved contradictions. Confirm the highlighted items in `#ask-an-organizer` or at the 10:30 AM briefing before relying on them.
 
+> **Superseded on two points, 26 July.** (1) **Tracks: pick exactly one main track**, then select
+> special awards, which are judged separately. Anything below recording "no one-track restriction" is
+> out of date. (2) The special awards are **Best JacHammer** ($400, for applications built with
+> jachammer.ai), **Best Use of Jac** ($400, deep-Jac craft), and **AI for Defense** ($500, must use
+> Jac) — these are distinct awards and earlier notes conflated the first two. Current track decisions
+> live in `../strategy/DEVPOST_DRAFT.md` → Intended tracks.
+
 ## Fast facts
 
 | Item | Published information | Source |

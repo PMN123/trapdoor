@@ -1,0 +1,14 @@
+# Language-statistics control for the >=40% Jac submission rule.
+#
+# Planning and research Markdown is documentation, not submission code. Marking it
+# linguist-documentation keeps it out of GitHub's language bar so the bar reflects the
+# actual implementation. (Linguist already auto-detects `docs/` as documentation; this
+# makes it explicit and covers the root-level Markdown too.)
+docs/**            linguist-documentation
+*.md               linguist-documentation
+
+# OPEN QUESTION — ask #ask-an-organizer early: does GitHub Linguist detect `.jac` at all?
+# If it does not, the language bar may show 0% Jac no matter how much Jac we write, and the
+# 40% threshold has to be evidenced another way (file counts, line counts, a README table).
+# Do NOT paper over this by mapping `.jac` to another language — that is misrepresentation,
+# and misrepresentation is a listed disqualification ground.

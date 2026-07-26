@@ -281,8 +281,12 @@ someone who cannot debug it by hand, is a liability rather than an asset.
 
 ## Standing decisions (not revisited)
 
-- **Solo builder, zero hand-written code.** All implementation is agent-driven; spec precision is
-  therefore the only lever.
+- **Two-person team, zero hand-written code.** All implementation is agent-driven; spec precision is
+  therefore the only lever. Second member joined 26 July ~10:20 (registered, checked in). P1 owns the
+  engine (`main.jac`, walkers, agent loop); P2 owns the client (`*.cl.jac`, styling) plus video,
+  Devpost and reset testing, driving their own agent pair against a **written walker contract**. File
+  ownership is absolute, across people and agents alike — `strategy/AGENT_PLAYBOOK.md` → "Team".
+  Scope did **not** grow to absorb the extra capacity; it buys depth and slack, not features.
 - **Session windows.** Claude window 1 05:45–10:45 (preflight), window 2 10:45–15:45 (build),
   window 3 15:45–20:45 (polish, submission, judging). Codex reset #1 at 11:30 for the UI track;
   **reset #2 held until after 16:00** as an emergency lifeline.

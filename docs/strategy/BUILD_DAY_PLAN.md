@@ -1,6 +1,12 @@
 # Build Day — Sunday, July 26
 
-**Solo. Zero hand-written code. Three Claude windows, two Codex resets, $100 of API credit.**
+**Two people. Zero hand-written code. Three Claude windows, two Codex resets, $100 of API credit,
+plus P2's own agent capacity.**
+
+**P1** owns the engine (`main.jac`, walkers, agent loop, Phases 0–4). **P2** owns the client
+(`*.cl.jac`, Phase 5 from 11:30), then video, Devpost draft, and reset testing. Ownership rules and
+the walker contract live in `AGENT_PLAYBOOK.md` → "Team". **The extra pair of hands buys depth and
+slack — not scope.** The binding scope below does not move.
 
 Phases and prompts live in `AGENT_PLAYBOOK.md`. This file is the clock, the checkpoints, and the
 things that will bite you.
@@ -64,16 +70,16 @@ and battery accordingly.
 | 8:45–9:15 | **Second-round demos** | Top teams. Bug B is your ammunition here. |
 | 9:30 | Closing ceremony | |
 
-### The workshop question
+### The workshop question — **resolved by having two people**
 
-The plan collides with the 11:00–12:00 Jac workshop. Decide by preflight scorecard:
+The plan collided with the 11:00–12:00 Jac workshop, and as a solo build it was a genuine tradeoff.
+It isn't one any more: **P2 goes, P1 builds.** Mentors and organizers are in that room, organizers
+run judging, and being seen costs you nothing now. P2 brings back anything the compiler docs got
+wrong and any rubric detail the 10:30 briefing left ambiguous.
 
-- **All smoke tests passed →** skip it, but have Claude working while you're building. Consider
-  dropping in for the last fifteen minutes for Q&A.
-- **Any smoke test failed →** go. An hour with a mentor who knows the compiler beats four hours of
-  an agent guessing. Mentors and organizers are in that room, and organizers run judging.
-
-Either way, being seen once is worth something. You're solo — nobody else will represent you.
+Preflight was 10/10, so P1 has no reason to attend. If a smoke test had failed, P1 goes too and the
+engine waits an hour — an hour with someone who knows the compiler still beats four hours of an
+agent guessing.
 
 ---
 
@@ -119,11 +125,16 @@ regression, the fictional-data disclosure, the reset, the video, the submission.
 - [ ] Repo is **public**
 - [ ] All commits timestamped inside 10:45 AM–7:15 PM
 - [ ] Starred [github.com/jaseci-labs/jac](https://github.com/jaseci-labs/jac) *(on the official checklist)*
-- [ ] **One main track: Agentic AI.** The guide says pick a single main track — do not also select
-      Social Impact as a main track. Add genuine special awards only. Confirm at the 10:30 briefing;
-      `research/RULES_AND_RUBRIC.md` still records "no one-track restriction" and is out of date.
-      The multi-track plan is **retained, not deleted**, in `IDEA.md` → Tracks — reinstate it if the
-      briefing confirms multiple main tracks are permitted.
+- [ ] **One main track: Agentic AI** ($2,000 / $1,000). **Confirmed 26 July** — pick one main track,
+      then select special awards, which are judged separately. Do not also select Social Impact or
+      Fintech/Open. `research/RULES_AND_RUBRIC.md` still records "no one-track restriction" and is
+      out of date; the multi-track block in `IDEA.md` → Tracks is now dead, not conditional.
+- [ ] **Special awards: Best Use of Jac** ($400) and **AI for Defense** ($500). Both genuine — see
+      `DEVPOST_DRAFT.md` → Intended tracks for the exact framing.
+- [ ] **Best JacHammer** ($400) — select **only** if the project was actually built with
+      jachammer.ai. It is a tool-usage award, not the deep-Jac award. Default: skip.
+- [ ] **Both members on the Devpost team**, both registered on Luma, both checked in
+- [ ] Commits from **both** people timestamped inside 10:45 AM–7:15 PM
 
 **Repository**
 
@@ -167,8 +178,14 @@ regression, the fictional-data disclosure, the reset, the video, the submission.
 - **The rubric changes at 10:30.** The Devpost criteria are what's published now; the briefing
   releases the real one. Adjust rather than assuming your research holds.
 - **Fort Mason is cold and windy.** Bring a jacket regardless of forecast.
-- **Solo means no one covers for you.** Every break is the project stopping. Front-load the hard
-  parts; the afternoon is for things you can do tired.
+- **Stagger breaks — never both away at once.** With two people the project no longer stops for
+  food, but it does stop if you both leave together. Front-load the hard parts anyway; the afternoon
+  is for things you can do tired.
+- **Two people is a coordination cost, not just capacity.** The failure mode is now merge conflicts
+  and a silently-changed walker contract, not fatigue. Separate clones (`.jac/` accumulates graph
+  state per working dir), absolute file ownership, and announce contract changes out loud.
+- **Both sets of commits must land inside 10:45–7:15**, and both members must appear on the Devpost
+  team. Organizers may inspect commit history.
 - **Parallel-group judging** means your judges may not see the other strong projects. Pitch as if
   yours is the only one they'll remember, because for them it might be.
 

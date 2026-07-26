@@ -186,13 +186,17 @@ charge), the fraud regression, the fictional-data disclosure, and the reset.
 
 ## Tracks
 
-**One main track: Agentic AI** ($2,000). The official guide says choose a single main track, so
-Social Impact is **not** a second main-track selection — picking two reads as unfocused and may not
-even be permitted. Add special awards only where the fit is genuine. Confirm the one-track rule at
-the 10:30 briefing; `research/RULES_AND_RUBRIC.md` predates this and still says otherwise.
+**One main track: Agentic AI** ($2,000 first / $1,000 second). **Confirmed 26 July** — the published
+track list says pick one main track, then select special awards, which are judged separately. Social
+Impact and Fintech/Open are **not** selected. `research/RULES_AND_RUBRIC.md` predates this and still
+says otherwise; it is out of date.
 
-<details><summary>Superseded multi-track plan — retained, not deleted. Reinstate if the briefing
-confirms multiple main tracks are allowed.</summary>
+Special awards: **Best Use of Jac** ($400) and **AI for Defense** ($500, must use Jac). Exact
+framing, including the CFR Title 48 / DFARS extension for the defense claim, is in
+`DEVPOST_DRAFT.md` → Intended tracks.
+
+<details><summary>Superseded multi-track plan — dead, not conditional. Retained for the record only;
+the one-main-track rule is confirmed.</summary>
 
 > Submit to **Agentic AI** ($2,000 — the real target), **Social Impact** ($1,500), and consider
 > **AI for Defense** ($500, Initium — "decision support" is explicitly listed; rules-verification for
@@ -204,9 +208,15 @@ mechanism.
 
 </details>
 
-Do **not** state "optimize for Best JacHammer" as the goal. It's $500, and chasing it pushes you
-toward language-feature tourism. Deep Jac use falls out of jac-client + walkers + `by llm(tools=)`
-for free, and the criterion that decides the $2,000 is Depth of Agentic Behavior.
+**Naming correction, 26 July.** The deep-Jac craft award is **Best Use of Jac** ($400) — *"the team
+that hammers hardest on Jac."* **Best JacHammer** ($400) is a *different* award for shipping an
+application built with **jachammer.ai**, a tool this project does not use. Earlier revisions of this
+file conflated the two.
+
+The advice stands under the corrected name: do **not** state "optimize for Best Use of Jac" as the
+goal. It's $400, and chasing it pushes you toward language-feature tourism. Deep Jac use falls out of
+jac-client + walkers + `by llm(tools=)` for free, and the criterion that decides the $2,000 is Depth
+of Agentic Behavior.
 
 ---
 

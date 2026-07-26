@@ -12,7 +12,7 @@ against independent ground truth.
 
 **The LLM proposes; Jac proves.**
 
-Built solo at JacHacks SF, 26 July 2026.
+Built by a two-person team at JacHacks SF, 26 July 2026.
 
 ---
 
@@ -34,15 +34,17 @@ Built solo at JacHacks SF, 26 July 2026.
 
 **Building it**
 
-7. [`docs/strategy/AGENT_PLAYBOOK.md`](docs/strategy/AGENT_PLAYBOOK.md) — build phases with literal prompts and acceptance tests
-8. [`docs/strategy/BUILD_DAY_PLAN.md`](docs/strategy/BUILD_DAY_PLAN.md) — the clock, checkpoints, cut order
-9. [`docs/product/ARCHITECTURE.md`](docs/product/ARCHITECTURE.md) — graph model, walkers, trust boundary
+7. [`docs/strategy/TEAM_SPLIT.md`](docs/strategy/TEAM_SPLIT.md) — **who owns what.** Two people, file ownership, the walker contract, sync points
+8. [`docs/strategy/AGENT_PLAYBOOK.md`](docs/strategy/AGENT_PLAYBOOK.md) — build phases with literal prompts and acceptance tests
+9. [`docs/strategy/BUILD_DAY_PLAN.md`](docs/strategy/BUILD_DAY_PLAN.md) — the clock, checkpoints, cut order
+10. [`docs/product/ARCHITECTURE.md`](docs/product/ARCHITECTURE.md) — graph model, walkers, trust boundary
 
 **Presenting it**
 
-10. [`docs/strategy/DEMO_AND_PITCH.md`](docs/strategy/DEMO_AND_PITCH.md) — click path, scripts, Q&A, failure choreography
-11. [`docs/strategy/DEVPOST_DRAFT.md`](docs/strategy/DEVPOST_DRAFT.md) — submission copy
-12. [`docs/strategy/JUDGE_QA.md`](docs/strategy/JUDGE_QA.md) — anticipated questions
+11. [`docs/strategy/TRACK_DECISION.md`](docs/strategy/TRACK_DECISION.md) — **which track and why.** Agentic AI by default, confirmed at 5:00 PM
+12. [`docs/strategy/DEMO_AND_PITCH.md`](docs/strategy/DEMO_AND_PITCH.md) — click path, scripts, Q&A, failure choreography
+13. [`docs/strategy/DEVPOST_DRAFT.md`](docs/strategy/DEVPOST_DRAFT.md) — submission copy
+14. [`docs/strategy/JUDGE_QA.md`](docs/strategy/JUDGE_QA.md) — anticipated questions
 
 **History and research**
 
@@ -93,7 +95,22 @@ for the answer key.
 
 ---
 
+## Repository layout
+
+```
+main.jac, *.cl.jac, jac.toml   implementation — repo root, from 10:45 AM
+docs/                          planning and research — pre-event, clearly labelled
+.gitattributes                 keeps planning Markdown out of the language bar
+```
+
+Implementation lives at the **repo root**, not in a subfolder — `jac start` expects a project
+directory, and nesting buys nothing. `docs/` is marked `linguist-documentation` so GitHub's language
+bar reflects shipped code rather than planning prose.
+
 ## Status
 
-Pre-event. This repository contains planning and research only — **no implementation code exists
-before 10:45 AM on 26 July 2026**, per JacHacks rule 03.
+Pre-event as of 10:45 AM, 26 July 2026. Everything committed before that timestamp is planning and
+research — **no implementation code exists before 10:45 AM**, per JacHacks rule 03. History is
+preserved rather than rewritten so the build timeline is auditable.
+
+Two-person team. Ownership and the walker contract: [`docs/strategy/TEAM_SPLIT.md`](docs/strategy/TEAM_SPLIT.md).

@@ -45,6 +45,37 @@ published answer key."** No denominator, accuracy, or generalisation claim follo
 
 ---
 
+## Team — two people, two tracks
+
+Second member joined 26 July, ~10:20. Registered and checked in. Team size 1–4, so this is clean on
+the rules.
+
+| | Owns | Never touches |
+|---|---|---|
+| **P1** (you) | `main.jac`, node/edge types, every walker, the `by llm(tools=)` agent loop, minimiser, regression. **Phases 0–4.** | `*.cl.jac`, styling |
+| **P2** (teammate) | `*.cl.jac`, Tailwind, the four panels. **Phase 5**, from 11:30. Then video, Devpost draft, screenshots, reset testing. | `main.jac`, walker internals |
+
+P2 is a generalist who drives agents well, so they run **their own Claude/Codex pair** on the client
+track. That roughly doubles agent throughput — which is only safe if the file boundary is absolute.
+
+**The contract comes first.** Before 11:30, P1 writes down the walker names, arguments, and
+`reports` shapes the UI will call, and hands them to P2. P2 builds against that contract and against
+seeded fixtures — **not** against a running engine. If the contract changes, P1 says so out loud; a
+silent rename is the one thing that costs an hour you don't have.
+
+**Two clones, not one.** `jac run` persists the root graph in `.jac/`, so two people running in the
+same working directory accumulate each other's nodes and read wrong counts. Separate clones (or
+`git worktree`). `.jac/` stays gitignored.
+
+**Git discipline.** Short-lived branches, merge to `main` often, no force-push. Every commit from
+**both** people must be timestamped inside 10:45 AM–7:15 PM — organizers may inspect commit history.
+
+**The 11:00 workshop is now free.** P2 attends while P1 builds, and brings back anything the
+compiler docs got wrong. Mentors and organizers are in that room and being seen counts. This
+resolves the tradeoff `BUILD_DAY_PLAN.md` agonised over as a solo build — take it.
+
+---
+
 ## Resource plan
 
 | Resource | Allocation |
@@ -56,9 +87,11 @@ published answer key."** No denominator, accuracy, or generalisation claim follo
 | Codex reset #2 | **Hold until after 4 PM.** Emergency only. Not a productivity boost. |
 | Model backend | Local `ollama_chat/qwen3.6` is the default. Do not assume Claude API credit or a cloud model works until a three-minute preflight proves it. |
 
-**Parallelism rule:** Claude owns `main.jac` and the engine. Codex owns `*.cl.jac` and styling. They
-must never edit the same file. Define the walker contract (names, arguments, report shapes) before
-splitting, then let them work against it independently.
+**Parallelism rule:** P1's agents own `main.jac` and the engine. P2's agents own `*.cl.jac` and
+styling. **No file has two owners — across people or across agents.** Define the walker contract
+(names, arguments, report shapes) before splitting, then let both tracks work against it
+independently. With four agent sessions live instead of two, this rule stops being advice and starts
+being the thing that keeps the repo compiling.
 
 ---
 
@@ -166,7 +199,7 @@ Everything else — cross-title scan, automatic clause extraction, pattern-libra
 additional agent roles, Bug B — stays deferred and is your roadmap answer in Q&A. Keep the docs; they
 are what you point at when a judge asks "where does this go next?"
 
-### Phase 5 — UI (Codex, parallel from 11:30; integrate 3:30–4:30)
+### Phase 5 — UI (**P2 owns this**, parallel from 11:30; integrate 3:30–4:30)
 
 > `.cl.jac` components only. Tailwind. **No graph-visualisation library.**
 >

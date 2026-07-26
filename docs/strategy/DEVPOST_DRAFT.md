@@ -97,11 +97,33 @@ The demonstration policy and applicants are fictional. TRAPDOOR is a design and 
 
 ## Intended tracks
 
-- Agentic AI
-- Social Impact
-- Best JacHammer consideration
+Confirmed 26 July: **pick one main track**, then select any special awards the project also fits.
+Special awards are judged separately, so both can be won.
 
-Select other tracks only if the actual shipped project genuinely fits them.
+**Main track — Agentic AI** ($2,000 / $1,000). The only main-track selection. Depth of Agentic
+Behavior is the criterion Trapdoor maximises: an unbounded generated case space, `Attempt` nodes as
+memory across iterations, `by llm(tools=[...])` driving a real planning loop, and a branch that
+**rejects** the model's own proposed patch.
+
+**Special awards**
+
+- **Best Use of Jac** ($400) — *"the team that hammers hardest on Jac."* Genuine: the OSP graph *is*
+  the domain model, walkers *are* the decision logic, the UI is `.cl.jac`, and there is no TypeScript
+  in the repo. Delete the graph and there is no product.
+- **AI for Defense** ($500, must use Jac) — genuine, framed honestly. Trapdoor tests whether a rule
+  set is satisfiable *before* it governs anyone. Defense is among the most regulation-dense domains
+  that exists, and **the FAR and DFARS live in CFR Title 48 — the same eCFR API this project already
+  ingests.** Point the ingester at a different title and the engine is unchanged. That is the entire
+  claim: no invented weapons angle, nothing reskinned, one concrete extension a judge can check.
+- **Best JacHammer** ($400) — **do not select unless the project is actually built with
+  jachammer.ai.** It is a tool-usage award; the deep-Jac craft award is Best Use of Jac.
+
+Not selected: **Social Impact** and **Fintech/Open**. Only one main track is permitted, Agentic AI is
+both the highest prize and the closest fit, and Trapdoor's user is institutional (agency rulemakers,
+legislative staff) — a weaker Social Impact frame than that track deserves.
+
+Apply the load-bearing test before selecting anything: if the feature backing a track claim could be
+removed without breaking the demo, the claim is decoration and does not get made.
 
 ## Required links checklist
 
@@ -109,8 +131,8 @@ Select other tracks only if the actual shipped project genuinely fits them.
 - [ ] Exactly 1:30 demo video
 - [ ] Project description
 - [ ] Explanation of meaningful Jac/Jaseci usage
-- [ ] Accurate team list
-- [ ] Genuine track selection
+- [ ] Accurate team list — **both members added on Devpost**, both registered on Luma, both checked in
+- [ ] Genuine track selection — one main track (Agentic AI), special awards per the section above
 - [ ] Jac repository starred
 
 ## Final claim audit
