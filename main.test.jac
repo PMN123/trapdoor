@@ -15,15 +15,85 @@ import from jaclang.byllm.lib { MockLLM }
 
 # Every control, with the outcome the 2022-01-01 text historically produced.
 # case_id, expected verdict, expected first failing clause ("" = none).
+#
+# These first-failure ids are keyed to the ladder as the SOURCE orders it -
+# (d)(1)(i) timely filing, (d)(1)(ii) same category, (d)(1)(iii) continuing
+# class eligibility, (d)(1)(iii) no prerequisite adjudication, (d)(3)
+# termination. An earlier draft of this engine had the first four rungs in the
+# wrong order and cited a (d)(1)(iv) that does not exist in the section.
 glob EXPECTED_CONTROLS: list[tuple] = [
     ("C-001", Verdict.DENIED, "C5"),
     ("C-002", Verdict.ELIGIBLE, ""),
-    ("C-003", Verdict.DENIED, "C3"),
-    ("C-004", Verdict.DENIED, "C1"),
+    ("C-003", Verdict.DENIED, "C1"),
+    ("C-004", Verdict.DENIED, "C4"),
     ("C-005", Verdict.DENIED, "C2"),
-    ("C-006", Verdict.NEEDS_REVIEW, "C4"),
+    ("C-006", Verdict.NEEDS_REVIEW, "C3"),
     ("C-007", Verdict.ELIGIBLE, "")
 ];
+
+# The ladder as 8 CFR 274a.13 actually numbers it, verified against the GPO
+# print edition of 8 CFR revised as of 1 January 2022. C3 and C4 share
+# (d)(1)(iii) because that subparagraph states two independent conditions.
+glob EXPECTED_CITATIONS: list[tuple] = [
+    ("C1", "8 CFR 274a.13(d)(1)(i)", "timely_filing"),
+    ("C2", "8 CFR 274a.13(d)(1)(ii)", "same_category_renewal"),
+    ("C3", "8 CFR 274a.13(d)(1)(iii)", "continuing_eligibility"),
+    ("C4", "8 CFR 274a.13(d)(1)(iii)", "no_prerequisite_adjudication"),
+    ("C5", "8 CFR 274a.13(d)(3)", "extension_window")
+];
+
+
+test "the clause ladder cites the section as the section is actually numbered" {
+    ladder = get_clause_ladder();
+    assert len(ladder) == len(EXPECTED_CITATIONS);
+    for i in range(len(ladder)) {
+        row = EXPECTED_CITATIONS[i];
+        assert ladder[i].clause_id == row[0],
+            f"rung {i}: expected {row[0]}, got {ladder[i].clause_id}";
+        assert ladder[i].citation == row[1],
+            f"{row[0]}: expected citation {row[1]!r}, got {ladder[i].citation!r}";
+        assert ladder[i].precedence == i + 1;
+    }
+    # 8 CFR 274a.13(d)(1) has exactly three subparagraphs. A citation to a
+    # fourth is a fabrication, and this engine shipped one once.
+    for view in ladder {
+        assert "(d)(1)(iv)" not in view.citation,
+            f"{view.clause_id} cites (d)(1)(iv), which does not exist in the section";
+    }
+    # The two halves of (d)(1)(iii) are split across C3 and C4 on purpose, so
+    # the trace can say which of the two conditions a case actually failed.
+    shared = [v.clause_id for v in ladder if v.citation == "8 CFR 274a.13(d)(1)(iii)"];
+    assert shared == ["C3", "C4"], f"expected (d)(1)(iii) to cover C3 and C4, got {shared}";
+}
+
+
+test "the pinned source body carries the subparagraphs the ladder cites" {
+    body = get_source_provenance().body;
+    for marker in ["(d) Renewal application", "(i) Properly filed", "(ii) Based on the same",
+                   "(iii) Based on a class", "(3) Termination"] {
+        assert marker in body, f"pinned source body is missing {marker!r}";
+    }
+    assert "(iv)" not in body,
+        "the pinned body invented a (d)(1)(iv) - 274a.13(d)(1) stops at (iii)";
+    assert "180 days" in body;
+}
+
+
+test "the category list is disclosed as an evaluator classification, not section text" {
+    # The section states the no-prerequisite-adjudication condition
+    # qualitatively and defers the category list to USCIS publication. If the
+    # UI ever implies the codes are quoted from 274a.13, this test is the
+    # thing that should have stopped it.
+    body = get_source_provenance().body;
+    for code in ["c09", "c33", "a12"] {
+        assert code not in body.lower(),
+            f"category code {code!r} is not in the section text - do not imply it is";
+    }
+    view = evaluate_case("C-004");
+    assert view.first_failing_clause == "C4";
+    assert "evaluator classification" in view.reason.lower(),
+        f"C4 must label its category call as a classification, got: {view.reason}";
+}
 
 
 test "control pack reproduces every historical verdict and first failure" {
@@ -97,13 +167,17 @@ test "every control replays identically on a second full pass" {
 
 
 test "the walker stops at the first failing clause" {
-    # C-004 fails the very first gate, so nothing downstream is even visited.
-    view = evaluate_case("C-004");
+    # C-003 filed late, so it fails (d)(1)(i) and nothing downstream is visited.
+    view = evaluate_case("C-003");
     assert view.trace == ["C1"];
     assert len(view.steps) == 1;
-    # C-005 clears C1 and stops at C2.
+    # C-005 clears the filing date and stops at the same-category rung.
     view_two = evaluate_case("C-005");
     assert view_two.trace == ["C1", "C2"];
+    # C-004 clears the first three and stops at the second half of (d)(1)(iii).
+    view_three = evaluate_case("C-004");
+    assert view_three.trace == ["C1", "C2", "C3", "C4"];
+    assert view_three.steps[3].citation == "8 CFR 274a.13(d)(1)(iii)";
 }
 
 

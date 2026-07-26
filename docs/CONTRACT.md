@@ -185,15 +185,37 @@ them is asserted in `main.test.jac`, so if the UI shows something different, the
 |---|---|---|---|---|
 | `C-001` | `GAP_VICTIM` | `DENIED` | **`C5`** | **The defect.** Filed early, right category, still eligible — denied on day 195 of a 180-day extension. |
 | `C-002` | `INSIDE_WINDOW` | `ELIGIBLE` | — | Day 75 of the extension. Must stay eligible under any repair. |
-| `C-003` | `UNTIMELY_FILING` | `DENIED` | `C3` | Filed 19 days late. Anti-fraud control — must stay denied. |
-| `C-004` | `INELIGIBLE_CATEGORY` | `DENIED` | `C1` | Category not on the extension list. Anti-fraud control. |
+| `C-003` | `UNTIMELY_FILING` | `DENIED` | `C1` | Filed 19 days late. Anti-fraud control — must stay denied. |
+| `C-004` | `INELIGIBLE_CATEGORY` | `DENIED` | `C4` | Category needs an underlying application adjudicated first. Anti-fraud control. |
 | `C-005` | `CATEGORY_SWITCH` | `DENIED` | `C2` | Renewal filed under a different category. Anti-fraud control. |
-| `C-006` | `INDETERMINATE` | `NEEDS_REVIEW` | `C4` | Eligibility not recorded. Unknown never becomes silent approval. |
+| `C-006` | `INDETERMINATE` | `NEEDS_REVIEW` | `C3` | Class eligibility not recorded. Unknown never becomes silent approval. |
 | `C-007` | `STILL_VALID` | `ELIGIBLE` | — | EAD still inside its printed validity. Baseline eligible case. |
 
-The trace lengths differ on purpose — the walker **stops at the first failing clause**, so `C-004`
-returns `["C1"]` and `C-001` returns all five. The ladder must render unvisited rungs as neutral,
-not as passing.
+The trace lengths differ on purpose — the walker **stops at the first failing clause**, so `C-003`
+returns `["C1"]`, `C-005` returns `["C1","C2"]`, `C-004` returns `["C1","C2","C3","C4"]`, and
+`C-001` returns all five. The ladder must render unvisited rungs as neutral, not as passing.
+
+### The clause ladder, as the section actually numbers it
+
+| clause | citation | what it tests |
+|---|---|---|
+| `C1` | `8 CFR 274a.13(d)(1)(i)` | renewal properly filed **before** the EAD expired |
+| `C2` | `8 CFR 274a.13(d)(1)(ii)` | renewal in the **same** employment authorization category |
+| `C3` | `8 CFR 274a.13(d)(1)(iii)` | class eligibility **continues** notwithstanding expiration |
+| `C4` | `8 CFR 274a.13(d)(1)(iii)` | category needs **no prerequisite adjudication** of an underlying application |
+| `C5` | `8 CFR 274a.13(d)(3)` | extension terminates at the **earlier** of denial or 180 days |
+
+**`C3` and `C4` share a citation, and that is correct.** Paragraph (d)(1)(iii) states two
+independent conditions in one sentence; splitting them across two rungs is what lets the trace say
+*which* of the two a case failed. Do not de-duplicate them in the UI.
+
+**There is no `(d)(1)(iv)`.** Paragraph (d)(1) has exactly three subparagraphs. If a citation
+string ever contains `(d)(1)(iv)`, it is a bug — `main.test.jac` asserts against it.
+
+**The category codes (`c09`, `c33`, …) are an evaluator classification, not section text.** The
+section states the (d)(1)(iii) condition qualitatively and defers the category list to USCIS
+publication. `C4`'s `steps[i].reason` says so in-line; render it verbatim and never caption the
+codes as quoted from 274a.13.
 
 ---
 
@@ -236,3 +258,4 @@ jac start main.jac --no-client        # note the hyphen; --no_client is not a fl
 |---|---|
 | 11:20, 26 Jul | **v1 frozen.** Six deterministic endpoints and their shapes. `run_probe` listed as PROVISIONAL. |
 | ~12:00, 26 Jul | `run_probe` promoted from provisional to frozen. `ProbeRun` gained **`agent_status`** and **`agent_note`** so a stalled ReAct loop is visible on screen instead of silently reading as an agent success. **Additive only — nothing was renamed or removed.** |
+| ~13:40, 26 Jul | **Source-fidelity correction. No shape changed; five field *values* did.** The clause ladder was checked against the GPO print edition of 8 CFR revised as of 1 January 2022 and was wrong in two ways: the first four rungs were in the wrong order, and `C4` cited **`8 CFR 274a.13(d)(1)(iv)`, a subparagraph that does not exist**. Corrected per the table above. **What P2 must re-render:** the `first failing` column of the control table (`C-003` `C3`→**`C1`**, `C-004` `C1`→**`C4`**, `C-006` `C4`→**`C3`**; `C-001`, `C-002`, `C-005`, `C-007` unchanged), and the trace lengths (`C-003` is now the one-rung trace, `C-004` is four rungs). `ClauseView.citation`, `.heading` and `.text` changed for `C1`–`C5`; `C3` and `C4` now share `(d)(1)(iii)` on purpose. `SourceView.body` is now the full operative paragraph (d) transcribed from the print edition, so `body_sha256` / `EngineStatus.source_sha256` moved to `b6a65334…`, and `source_url` now points at the govinfo PDF rather than the eCFR versioner API. `CaseView.label` and `.notes` for `C-004` were reworded. **Regenerate `fixtures/api/*`.** |
