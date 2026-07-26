@@ -2144,13 +2144,17 @@ def:pub draft_repair -> PatchDraftRun {
 }
 
 # --------------------------------------------------------------------------
-# P2 mounts the client here at integration:
-#     cl {
-#         import from .frontend { app as ClientApp }
-#         def:pub app -> JsxElement { return <ClientApp/>; }
-#     }
-# Left out until frontend.cl.jac exists so `jac check` stays green for both
-# tracks. Flipping `kind = "web-app"` in jac.toml lands in the same commit.
+# The client mount is NOT in this file, and that is deliberate. JSX anywhere in
+# `main.jac` gives this module a client codespace, and the split breaks the
+# engine three ways on 0.34.6: `main.test.jac` lowers into the client test
+# harness so `jac test main.jac` stops seeing the suite, `jac run main.jac` dies
+# with `name 'Verdict' is not defined`, and neither a `cl { }` block nor a
+# `main.cl.jac` variant avoids it - both attach to this same logical module.
+#
+# So the full-stack entry is `app.jac`: it names every `def:pub` in this file,
+# which is what registers them at POST /function/<name>, and re-exports P2's
+# `app`. This module stays entirely server-side.
+#   engine demo -> jac run main.jac      product -> jac start app.jac
 # --------------------------------------------------------------------------
 
 with entry {

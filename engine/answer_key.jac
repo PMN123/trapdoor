@@ -213,6 +213,15 @@ def _open(text: str) -> str {
 
 """Open the answer key, or refuse without leaking it.
 
+**Pinned `sv`, and that is a blinding rule rather than a build detail.** Once
+`main.jac` carries a client codespace the compiler starts placing declarations,
+and reference propagation would happily pull this module's globals into the
+JavaScript bundle - which would ship 87 FR 26614, its summary and its filing
+window to the browser, readable in devtools before anything is frozen. `sv`
+says this function and everything it reaches stay on the server. Only
+`AnswerKeyView` crosses the wire, and only as the return value of the gated
+`reveal_answer_key` endpoint: the shape travels, the strings do not.
+
 Every answer-key field is left blank when `unlocked` is False. A refusal that
 quietly filled in the citation would defeat the freeze it is enforcing.
 
@@ -221,7 +230,7 @@ grade is computed from what was actually staged and frozen. If a future
 candidate did carry a sunset and a filing window, `temporal_scope_match` would
 move on its own - it is a comparison, not a constant.
 """
-def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerKeyView {
+sv def reveal(unlocked: bool, lock_reason: str, proposal: ProposalFacts) -> AnswerKeyView {
     if not unlocked {
         return AnswerKeyView(
             unlocked=False,
