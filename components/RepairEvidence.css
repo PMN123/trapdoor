@@ -237,12 +237,15 @@
   font-size: 14px;
   line-height: 1.4;
   margin: 5px 0 0;
-  overflow-x: auto;
   padding: 8px 10px;
   white-space: pre-wrap;
   word-break: break-all;
 }
 
+/* Not pinned. Tried sticky-bottom here and it cost ~150px of a ~340px panel at
+   1280x720, which pushed the repair cards - the actual evidence - out of view
+   to keep a "LOCKED" label on screen. This panel scrolls as one unit instead.
+   Keeping the key visible alongside the cards needs markup P1 owns. */
 .answer-key {
   border-radius: 6px;
   padding: 8px 12px;

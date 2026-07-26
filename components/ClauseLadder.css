@@ -1,4 +1,11 @@
 @scope (.ladder-panel) {
+/* The rungs are the only thing that scrolls here. Heading, live trace and the
+   failure callout stay pinned, so which clause failed is readable without
+   scrolling at any viewport. */
+:scope.panel {
+  overflow: hidden;
+}
+
 .case-chip {
   background: #24303c;
   border: 1px solid #5f7889;
@@ -11,6 +18,7 @@
 
 .trace-caption {
   color: #9fe0ff;
+  flex: 0 0 auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 18px;
   font-weight: 800;
@@ -19,10 +27,13 @@
 
 .ladder {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 6px;
   list-style: none;
   margin: 0;
+  min-height: 0;
+  overflow: auto;
   padding: 0;
 }
 
@@ -43,9 +54,15 @@
   letter-spacing: 0.03em;
 }
 
+/* Heading and citation share a line so a rung costs ~40px instead of ~66px.
+   That is what lets all five rungs sit in the panel at 1440x900 without a
+   scroll - which beats any scheme that keeps the failing rung pinned by
+   covering one of its neighbours. Wraps back to two lines when narrow. */
 .rung-copy {
+  align-items: baseline;
+  column-gap: 10px;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   min-width: 0;
 }
 
@@ -100,6 +117,22 @@
   border-left-style: double;
 }
 
+/* Sticky only where the alternative is invisible. On a tall viewport the rungs
+   all fit and pinning would just draw the failing rung over a neighbour - one
+   hidden fact traded for another. Below ~860px the ladder shows two rungs of
+   five, and the failing one is the rung worth keeping; the trace caption above
+   still lists every clause the walker visited, so nothing becomes unknowable.
+   Both offsets are set on purpose: with only one the rung leaves by the other
+   edge. */
+@media (max-height: 860px) {
+  .rung-fail {
+    bottom: 0;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
 .rung-fail .rung-status {
   color: #ff9a8b;
 }
@@ -121,6 +154,7 @@
   border-left: 5px solid #ff6b5e;
   border-radius: 6px;
   color: #ffd8d2;
+  flex: 0 0 auto;
   font-size: 18px;
   font-weight: 800;
   line-height: 1.3;

@@ -1,4 +1,11 @@
 @scope (.activity-panel) {
+/* No bottom padding: the confirmation bar pins to `bottom: 0`, which is the
+   padding edge, so any padding here becomes a strip of tool log scrolling past
+   underneath the verdict. It sits flush against the panel border instead. */
+:scope.panel {
+  padding-bottom: 0;
+}
+
 /* MODEL / FALLBACK / RUNNING is the verdict on the run, so it takes verdict
    size and its own border-style. */
 .status-badge {
@@ -156,6 +163,16 @@
   letter-spacing: 0.04em;
   padding: 9px 12px;
   text-align: center;
+}
+
+/* The panel is its own scroller (the tool log has no fixed length), so the
+   verdict pins to the bottom rather than scrolling out from under the log.
+   Only when it is last: a fallback run appends `.fallback-note` after it, and
+   a sticky mid-list child would slide down over that note. */
+.confirmation:last-child {
+  bottom: 0;
+  position: sticky;
+  z-index: 1;
 }
 
 .confirmed {
