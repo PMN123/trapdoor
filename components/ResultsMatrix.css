@@ -1,4 +1,10 @@
 @scope (.matrix-panel) {
+/* The table is the only scroller. The panel does not also scroll, so the count
+   chip and the caption that says which run it describes never leave the top. */
+:scope.panel {
+  overflow: hidden;
+}
+
 .matrix-count {
   background: #0d2018;
   border: 1px solid #45a87a;
@@ -20,11 +26,13 @@
 
 .matrix-caption {
   color: #a9bccb;
+  flex: 0 0 auto;
   font-size: 16px;
   margin: 0;
 }
 
 .table-wrap {
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
 }
@@ -39,11 +47,20 @@ thead th {
   color: #7f93a3;
   font-size: 14px;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
   padding: 4px 8px;
   position: sticky;
   text-align: left;
   top: 0;
+}
+
+/* The verdict and trace columns shrink-wrap their chips so the case label gets
+   the leftover width instead of wrapping to four lines and pushing rows off
+   the bottom of the panel. The headings are allowed to wrap - a two-line
+   column head costs 18px once; a four-line label costs it on every row. */
+thead th:not(:first-child) {
+  width: 1%;
 }
 
 tbody tr {

@@ -356,6 +356,11 @@ kbd {
   min-height: 0;
 }
 
+/* One scroller per panel, never two. A panel either scrolls itself (repair,
+   activity - variable-length content with no single list) or delegates to one
+   child (ladder, matrix) and sets `overflow: hidden` on itself. Panels that
+   scroll themselves pin their decision line with `position: sticky`, so the
+   answer is on screen no matter where the reader is in the panel. */
 .panel {
   background: #0a1119;
   border: 1px solid #2c3a47;
@@ -391,7 +396,55 @@ kbd {
   margin: 0 0 2px;
 }
 
-@media (max-width: 1200px), (max-height: 780px) {
+/* 1280x720 used to trip the old `max-height: 780px` arm, which dropped the
+   grid to one column and turned the demo into a 4000px scroll - the exact
+   failure the panels exist to prevent. A short viewport now keeps all four
+   panels; the chrome gives up its padding instead. Measured at 1280x720 this
+   returns ~60px to the grid. */
+@media (max-height: 860px) {
+  .demo-shell {
+    gap: 6px;
+    padding: 8px 12px 10px;
+  }
+
+  .demo-header {
+    gap: 12px;
+  }
+
+  .demo-header h1 {
+    font-size: clamp(18px, 1.5vw, 22px);
+  }
+
+  .controls button {
+    min-height: 42px;
+  }
+
+  .source-banner {
+    gap: 2px 14px;
+    padding: 6px 12px;
+  }
+
+  .banner-note {
+    line-height: 1.25;
+  }
+
+  .stage-track {
+    gap: 3px;
+  }
+
+  .panel-grid {
+    gap: 8px;
+  }
+
+  .panel {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+}
+
+/* Only a genuinely narrow window gives up the grid. Two panels side by side
+   still fit at 1280; one column is for phones and split screens. */
+@media (max-width: 1100px) {
   .demo-shell {
     height: auto;
     min-height: 100vh;
