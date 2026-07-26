@@ -1,9 +1,7 @@
-# Local agent tooling — not submission code.
-# (Still read from disk by Claude Code / Codex regardless of git — ignoring only keeps commits clean.
-#  Remove these lines if you'd rather commit the agent setup, e.g. to show rigor to judges.)
-.claude/skills/
-AGENTS.md
-CLAUDE.md
+# Agent setup IS committed as of 26 July — there are two of us now, and both people's
+# Claude Code and Codex sessions need identical instructions and the same 40 version-matched
+# Jac guides. All Markdown, so `.gitattributes` keeps it out of the language bar.
+# (Previously ignored to keep commits clean; sharing beats tidiness on a two-person team.)
 
 # Secrets — never commit. Checked before every push.
 .env
