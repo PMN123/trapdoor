@@ -10,6 +10,7 @@ Run with a clean graph: `jac clean --all --force && jac test main.jac -v`.
 thing to suspect if these go red without a source change.
 """
 
+import os;
 import from engine.policy { ClauseStatus, PatchStatus, Verdict }
 import from jaclang.byllm.lib { MockLLM }
 
@@ -41,6 +42,43 @@ glob EXPECTED_CITATIONS: list[tuple] = [
     ("C4", "8 CFR 274a.13(d)(1)(iii)", "no_prerequisite_adjudication"),
     ("C5", "8 CFR 274a.13(d)(3)", "extension_window")
 ];
+
+
+# --------------------------------------------------------------------------
+# Demo mode is an environment variable, so this suite has to control the
+# environment rather than inherit it. `TRAPDOOR_DRAFT_MODE=cached jac test
+# main.jac` is exactly what someone rehearsing the demo would type; before the
+# mode existed the suite was hermetic against the shell by construction, and
+# these two helpers are what keep it that way. Every test whose MEANING depends
+# on the model path pins it; the demo-mode tests at the bottom of this file opt
+# in and restore in a `finally`.
+#
+# Tests that are genuinely mode-agnostic - the regressions, the freeze, the
+# audit trail - pin nothing on purpose. The cached candidate is also 540 on C5,
+# so those assertions hold on either path, and a suite that passes in both
+# modes is the strongest statement that only provenance changed.
+# --------------------------------------------------------------------------
+
+"""Select a draft mode for the rest of one test. Returns what was there before.
+
+`""` means unset, which is a state a test genuinely needs: proving the live path
+is untouched is only worth something if the variable is actually absent.
+"""
+def _set_draft_mode(mode: str) -> str {
+    prior = os.environ.get(DRAFT_MODE_ENV, "");
+    if mode == "" {
+        _ = os.environ.pop(DRAFT_MODE_ENV, None);
+    } else {
+        os.environ[DRAFT_MODE_ENV] = mode;
+    }
+    return prior;
+}
+
+
+"""Insist on the live model path for the rest of this test, whatever the shell said."""
+def _pin_live_draft_mode {
+    _ = _set_draft_mode("");
+}
 
 
 test "the clause ladder cites the section as the section is actually numbered" {
@@ -259,6 +297,7 @@ def _mock_hypothesis(defect_pattern: str, clause_id: str, statement: str) -> lis
 
 
 test "a typed hypothesis is handed to the deterministic walker and comes back as a trace" {
+    _pin_live_draft_mode();
     llm = MockLLM(model_name="mockllm", config={"outputs": _mock_hypothesis(
         "TEMPORAL_DEADLOCK",
         "C5",
@@ -285,6 +324,7 @@ test "a typed hypothesis is handed to the deterministic walker and comes back as
 
 
 test "the walker overrules the model when the hypothesis is wrong" {
+    _pin_live_draft_mode();
     # Same case, but the model claims the wrong clause fails. The trace is
     # unchanged - C5 still fails - and the run is simply not confirmed.
     # No LLM output is allowed to move a verdict.
@@ -591,6 +631,7 @@ test "nothing is staged until a repair is drafted, and drafting needs a finding"
 
 
 test "the staged candidate IS the model's draft, byte for byte" {
+    _pin_live_draft_mode();
     llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
 
     _ = minimise_finding("C-001");
@@ -640,6 +681,7 @@ test "the staged candidate IS the model's draft, byte for byte" {
 
 
 test "the accepted draft is recorded independently of the patch it became" {
+    _pin_live_draft_mode();
     # agrees_with_staged used to rebuild the draft FROM the staged candidate
     # and compare the two, which agrees by construction and cannot fail. The
     # left side now comes from an append-only StagingReceipt written when the
@@ -681,6 +723,7 @@ test "the accepted draft is recorded independently of the patch it became" {
 
 
 test "a refused draft is kept verbatim and never presented as what shipped" {
+    _pin_live_draft_mode();
     # The model asks to waive the earlier conditions on the wrong rung. The
     # cached candidate ships - and the refused draft survives on the receipt
     # instead of being quietly replaced by the one that was allowed.
@@ -714,6 +757,7 @@ test "a refused draft is kept verbatim and never presented as what shipped" {
 
 
 test "a drafting exception is recorded as a fallback, never as a model draft" {
+    _pin_live_draft_mode();
     # An empty MockLLM queue is how a stalled byLLM call looks from here: the
     # typed draft raises before it returns. The cycle continues on the cached
     # candidate and the receipt says why, in the model's absence.
@@ -745,6 +789,7 @@ test "a drafting exception is recorded as a fallback, never as a model draft" {
 
 
 test "repeating stage_repair returns the original evidence verbatim" {
+    _pin_live_draft_mode();
     # Idempotence is not just "does not stage twice". The second call must hand
     # back the run that happened - including a draft that was refused - rather
     # than a tidier reconstruction from whatever survived onto the graph.
@@ -783,6 +828,7 @@ test "repeating stage_repair returns the original evidence verbatim" {
 
 
 test "a draft the validator refuses never becomes the staged proposal" {
+    _pin_live_draft_mode();
     # The model asks to waive the earlier conditions and to amend the wrong
     # rung. Both are refusals: a model may not author the patch that switches
     # safeguards off, and it may only touch the rung the evidence names.
@@ -894,6 +940,7 @@ test "the narrow repair is accepted and every one of the seven controls holds" {
 
 
 test "the accepted proposal freezes, and only then does the answer key open" {
+    _pin_live_draft_mode();
     llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
 
     unknown = reveal_answer_key("NO_SUCH_PATCH");
@@ -1010,6 +1057,7 @@ test "the answer key grades the temporary (d)(5) mismatch instead of claiming a 
 
 
 test "a 240-day proposal is graded one of four, and the prose says so" {
+    _pin_live_draft_mode();
     # The live local model drafts 240, not 540. Under the old fixed prose the
     # comparison and the caveat both announced that the parameter agreed while
     # parameter_match was False three lines above them. This is that regression.
@@ -1056,6 +1104,7 @@ test "a 240-day proposal is graded one of four, and the prose says so" {
 
 
 test "the cached 540 fallback is graded two of four, with the same derived prose" {
+    _pin_live_draft_mode();
     # The model asks for something the validator refuses, so the hand-written
     # 540 candidate ships instead. The grade must follow the candidate that was
     # actually staged - and it is a different grade from the 240 run above,
@@ -1459,6 +1508,7 @@ test "a rejected patch can never be frozen and never unlocks the key" {
 
 
 test "typed patch drafting returns a typed amendment and still decides nothing" {
+    _pin_live_draft_mode();
     llm = MockLLM(model_name="mockllm", config={"outputs": _good_draft()});
     _ = minimise_finding("C-001");
 
@@ -1485,4 +1535,343 @@ test "typed patch drafting returns a typed amendment and still decides nothing" 
     }
     assert get_clause_ladder()[4].param_days == 180,
         "drafting wrote to the authoritative clause";
+}
+
+
+# ==========================================================================
+# DEMO MODE - the opt-in deterministic path, and the guarantee that opting out
+# of it changes nothing.
+#
+# Two claims are being tested here and they pull in opposite directions:
+#
+#   1. With TRAPDOOR_DRAFT_MODE unset or "live", nothing about this engine
+#      moved. The live tests above already cover that, and the first test
+#      below pins it explicitly against an environment that may have the
+#      variable set - which is the state the whole suite runs in when someone
+#      runs `TRAPDOOR_DRAFT_MODE=cached jac test main.jac`.
+#   2. With it set to "cached", no model is called - and the rest of the
+#      engine still runs, gate for gate, so the demo demonstrates something.
+#
+# Claim 2 is the one that is easy to fake, so it is measured rather than
+# asserted about: the MockLLM queue is a live list that byLLM pops from, and
+# these tests count what is left in it. The live test consumes an output and
+# the cached test does not, from the same helper, so neither assertion can be
+# vacuous.
+# ==========================================================================
+
+test "only the exact cached string selects demo mode, and nothing else does" {
+    # The failure this guards is a typo silently switching the model off. Every
+    # value that is not exactly "cached" has to resolve to the live path.
+    prior = _set_draft_mode("");
+    try {
+        assert _draft_mode() == "live", "an unset variable must mean the live model path";
+        for value in ["live", "LIVE", " live ", "cache", "cached-mode", "1", "true", "off", ""] {
+            _ = _set_draft_mode(value);
+            assert _draft_mode() == "live",
+                f"{value!r} selected demo mode - only the exact string 'cached' may";
+        }
+        # And the spellings that must work, because a demo runs from a shell.
+        for value in ["cached", "CACHED", " cached ", "Cached"] {
+            _ = _set_draft_mode(value);
+            assert _draft_mode() == "cached", f"{value!r} did not select demo mode";
+        }
+    } finally {
+        _ = _set_draft_mode(prior);
+    }
+}
+
+
+test "with no draft mode set the live drafting path is exactly what it was" {
+    # The control for the test below, and the proof that the queue counter is
+    # not vacuous: the live path consumes a queued output, so a cached run that
+    # leaves the queue untouched has genuinely not called anything.
+    prior = _set_draft_mode("");
+    try {
+        queued = _good_draft();
+        before = len(queued);
+        llm = MockLLM(model_name="mockllm", config={"outputs": queued});
+
+        _ = minimise_finding("C-001");
+        run = stage_repair();
+
+        assert run.staged;
+        assert run.origin == "MODEL_DRAFT",
+            f"an unset draft mode fell back instead of drafting: {run.draft_note}";
+        assert run.draft_status == "MODEL";
+        assert run.draft_note == "", f"the live path invented a note: {run.draft_note!r}";
+        assert run.validation_errors == [];
+        assert run.receipt_id == "S-F-C-001";
+        assert run.narrow_patch_id == "NARROW_ELIGIBLE_540";
+        assert run.broad_patch_id == "BROAD_UNCONDITIONAL_540";
+        assert run.draft.proposed_param_days == 540;
+        assert len(queued) < before,
+            "the live path did not consume a queued model output - the counter these tests "
+            + "rely on is not measuring anything";
+
+        shown = draft_repair();
+        assert shown.draft_status == "MODEL";
+        assert shown.agrees_with_staged;
+
+        staged = [p for p in list_patch_candidates() if p.patch_id == run.narrow_patch_id][0];
+        assert staged.origin == "MODEL_DRAFT";
+        assert get_clause_ladder()[4].param_days == 180;
+    } finally {
+        _ = _set_draft_mode(prior);
+    }
+}
+
+
+test "cached demo mode stages the 540-day fallback without calling a model" {
+    # A 240-day draft is queued on purpose. If anything consumed it the staged
+    # parameter would be 240 and the ids would say so, so this test cannot pass
+    # by accident on a run that did reach the model.
+    prior = _set_draft_mode("cached");
+    try {
+        queued = _live_240_draft();
+        before = len(queued);
+        llm = MockLLM(model_name="mockllm", config={"outputs": queued});
+
+        _ = minimise_finding("C-001");
+        run = stage_repair();
+
+        # 1. No model output was consumed, from either direction.
+        assert len(queued) == before,
+            f"cached mode consumed {before - len(queued)} MockLLM output(s)";
+        assert run.draft.proposed_param_days == 540,
+            f"a queued 240-day draft reached the staging path: {run.draft}";
+        assert "240" not in run.draft.proposed_text;
+        assert "did not settle" not in run.draft_note,
+            "cached mode attempted a model call and caught the failure, rather than not "
+            + "calling at all";
+
+        # 2. It is honest about where the candidate came from, on every surface.
+        assert run.staged;
+        assert run.origin == "FALLBACK_CACHED";
+        assert run.draft_status == "FALLBACK_CACHED";
+        assert run.receipt_id == "S-F-C-001";
+        for phrase in ["cached demo mode", "no model call was made", "TRAPDOOR_DRAFT_MODE=cached"] {
+            assert phrase in run.draft_note,
+                f"draft_note does not say {phrase!r}: {run.draft_note!r}";
+        }
+        assert "deterministic demo mode" in run.note.lower(),
+            f"the staging note hides the mode: {run.note!r}";
+        assert "which is not what shipped" not in run.note,
+            "cached mode reused the refused-draft wording, which is false here - nothing "
+            + "was drafted and the cached candidate is what shipped";
+
+        # 3. Deterministic validation ran; it was not bypassed.
+        assert run.validation_errors == [],
+            f"the cached candidate failed validation: {run.validation_errors}";
+        checked = validate_draft(
+            _stored_finding("C-001")[0], _ordered_clauses(),
+            run.draft.target_clause_id, run.draft.kind,
+            run.draft.proposed_param_days, run.draft.proposed_text
+        );
+        assert checked.ok, "the staged cached draft does not actually pass the validator";
+
+        # 4. The staged pair is the contract's, at the cached parameter.
+        assert run.narrow_patch_id == "NARROW_ELIGIBLE_540";
+        assert run.broad_patch_id == "BROAD_UNCONDITIONAL_540";
+        patches = list_patch_candidates();
+        assert len(patches) == 2;
+        narrow = [p for p in patches if p.patch_id == run.narrow_patch_id][0];
+        broad = [p for p in patches if p.patch_id == run.broad_patch_id][0];
+        assert narrow.origin == "FALLBACK_CACHED",
+            "a cached candidate was labelled as a model draft on the wire";
+        assert broad.origin == "DERIVED_BROAD";
+        assert broad.derived_from_patch_id == run.narrow_patch_id;
+        assert narrow.status == PatchStatus.STAGED and broad.status == PatchStatus.STAGED;
+        assert narrow.target_clause_id == "C5";
+        assert narrow.kind == "NARROW_PARAM";
+        assert not narrow.bypasses_predecessors and broad.bypasses_predecessors;
+        assert get_clause_ladder()[4].param_days == 180,
+            "cached staging wrote 540 onto the authoritative clause";
+
+        # 5. Drafted and staged remain two records read from two places. Move
+        #    the staged patch and the receipt does not follow it.
+        shown = draft_repair();
+        assert shown.draft_status == "FALLBACK_CACHED";
+        assert shown.staged_patch_id == "NARROW_ELIGIBLE_540";
+        assert shown.agrees_with_staged,
+            "the cached draft and the candidate it became must agree on all five fields";
+        keep = narrow.rationale;
+        patch = [p for p in staged_patches() if p.patch_id == "NARROW_ELIGIBLE_540"][0];
+        patch.rationale = "Rewritten after staging.";
+        assert not draft_repair().agrees_with_staged,
+            "the recorded draft is still being read off the patch it produced";
+        patch.rationale = keep;
+        assert draft_repair().agrees_with_staged;
+
+        # 6. Idempotent, and the evidence comes back verbatim.
+        again = stage_repair();
+        assert again.narrow_patch_id == run.narrow_patch_id;
+        assert again.origin == "FALLBACK_CACHED";
+        assert again.draft_status == "FALLBACK_CACHED";
+        assert again.draft_note == run.draft_note;
+        assert again.receipt_id == "S-F-C-001";
+        assert len(list_patch_candidates()) == 2;
+        assert len(queued) == before, "a repeat cached staging call reached the model";
+    } finally {
+        _ = _set_draft_mode(prior);
+    }
+}
+
+
+test "cached demo mode runs the whole patch cycle on the same gates" {
+    # The point of the mode: the model is gone, and nothing else is. Both
+    # regressions, the append-only freeze, the digest re-check and the four
+    # graded dimensions all behave exactly as the live 540 run does.
+    prior = _set_draft_mode("cached");
+    try {
+        queued = _live_240_draft();
+        llm = MockLLM(model_name="mockllm", config={"outputs": queued});
+
+        _ = minimise_finding("C-001");
+        run = stage_repair();
+        assert run.staged and run.narrow_patch_id == "NARROW_ELIGIBLE_540";
+
+        # The broad strawman is rejected, and it names the control that escaped.
+        broad = run_regression("BROAD_UNCONDITIONAL_540");
+        assert not broad.accepted;
+        assert broad.status == PatchStatus.REJECTED;
+        assert broad.failure_count == 4, f"failure count drifted: {broad.failure_count}";
+        assert broad.first_escaped_control == "C-003",
+            f"expected C-003 first, got {broad.first_escaped_control!r}";
+        assert "C-003" in broad.rejected_because;
+        escaped = [row.case_id for row in broad.rows if not row.ok];
+        assert escaped == ["C-003", "C-004", "C-005", "C-006"], f"escapes drifted: {escaped}";
+        assert broad.authoritative_param_days == 180;
+
+        # The narrow one is accepted, and it moves exactly one row.
+        narrow = run_regression("NARROW_ELIGIBLE_540");
+        assert narrow.accepted;
+        assert narrow.status == PatchStatus.ACCEPTED;
+        assert narrow.failure_count == 0;
+        assert narrow.first_escaped_control == "";
+        assert len(narrow.rows) == 7;
+        assert narrow.target_flipped;
+        changed = [row.case_id for row in narrow.rows if row.changed];
+        assert changed == ["C-001"], f"the cached repair moved more than C-001: {changed}";
+        for i in range(len(EXPECTED_NARROW_MATRIX)) {
+            row = narrow.rows[i];
+            want = EXPECTED_NARROW_MATRIX[i];
+            assert row.case_id == want[0];
+            assert row.baseline_verdict == want[1];
+            assert row.patched_verdict == want[2];
+            assert row.ok;
+        }
+
+        # The law never moved, on either run.
+        assert narrow.authoritative_param_days == 180;
+        assert get_clause_ladder()[4].param_days == 180,
+            "a cached regression wrote 540 onto the authoritative clause";
+
+        # Accepted but unsealed still opens nothing.
+        locked = reveal_answer_key("NARROW_ELIGIBLE_540");
+        assert not locked.unlocked;
+        assert "never frozen" in locked.lock_reason;
+        assert locked.citation == "" and locked.summary == "";
+
+        # The freeze is idempotent and still v3.
+        sealed = freeze_proposal("NARROW_ELIGIBLE_540");
+        assert sealed.frozen;
+        assert len(sealed.sha256) == 64;
+        assert sealed.canonical_payload.startswith("trapdoor/proposal/v3"),
+            f"the payload version moved: {sealed.canonical_payload[:40]!r}";
+        for marker in ["patch_rationale:", "target_clause_test_key:", "minimal_facts:"] {
+            assert marker in sealed.canonical_payload, f"v3 lost {marker!r}";
+        }
+        again = freeze_proposal("NARROW_ELIGIBLE_540");
+        assert again.frozen;
+        assert again.sha256 == sealed.sha256, "the second freeze minted a different digest";
+        assert again.canonical_payload == sealed.canonical_payload;
+        assert get_frozen_proposal("NARROW_ELIGIBLE_540").sha256 == sealed.sha256;
+        assert audit_counts().frozen_proposals == 1,
+            "the idempotent freeze appended a second receipt";
+
+        # And only now does the key open - on the cached 540, two of four.
+        key = reveal_answer_key("NARROW_ELIGIBLE_540");
+        assert key.unlocked;
+        assert key.lock_reason == "";
+        assert key.proposal_sha256 == sealed.sha256;
+        assert key.proposal_origin == "FALLBACK_CACHED",
+            "a cached demo run was presented as a model-drafted retrodiction";
+        assert key.proposed_param_days == 540;
+        assert key.amended_param_days == 540;
+        assert key.parameter_match and key.eligibility_mechanism_match;
+        assert not key.codification_match and not key.temporal_scope_match;
+        assert not key.scope_match;
+        assert key.comparison.startswith("PARTIAL MATCH on 2 of 4 graded dimensions."),
+            f"the cached grade drifted: {key.comparison[:80]!r}";
+        assert len(key.matched) == 2 and len(key.missed) == 2;
+        assert "2023-10-26" in key.amendment_filing_window,
+            f"the filing window must end 2023-10-26: {key.amendment_filing_window!r}";
+        assert "2022-10-26" not in key.amendment_filing_window;
+        assert key.claim_label == "one historical retrodiction";
+        assert key.blinding_mode == "SOURCE_BLIND";
+        _assert_grading_is_self_consistent(key);
+    } finally {
+        _ = _set_draft_mode(prior);
+    }
+}
+
+
+test "cached demo mode dry runs still write nothing to the audit trail" {
+    prior = _set_draft_mode("cached");
+    try {
+        llm = MockLLM(model_name="mockllm", config={"outputs": []});
+        _ = minimise_finding("C-001");
+        assert stage_repair().staged;
+
+        before = audit_counts();
+        _ = minimise_finding("C-001");
+        _ = run_regression("BROAD_UNCONDITIONAL_540");
+        _ = run_regression("NARROW_ELIGIBLE_540");
+        after = audit_counts();
+
+        assert after.outcomes == before.outcomes,
+            f"47 dry-run evaluations wrote {after.outcomes - before.outcomes} Outcome nodes";
+        assert after.findings == before.findings;
+        assert after.patches == before.patches == 2;
+        assert after.attempts == before.attempts;
+        assert len(list_cases()) == 7;
+        assert get_clause_ladder()[4].param_days == 180;
+
+        # Dry, not dead: a real adjudication is still recorded.
+        _ = evaluate_case("C-001");
+        assert audit_counts().outcomes == before.outcomes + 1;
+    } finally {
+        _ = _set_draft_mode(prior);
+    }
+}
+
+
+test "cached demo mode answers the probe from the scan and never claims a model" {
+    # An empty MockLLM queue would raise if anything reached byLLM, and the
+    # note would then read "did not settle". It has to say the mode instead.
+    prior = _set_draft_mode("cached");
+    try {
+        llm = MockLLM(model_name="mockllm", config={"outputs": []});
+        run = run_probe("Find a structural defect that harms someone who complied.");
+
+        assert run.agent_status == "FALLBACK_DETERMINISTIC",
+            "a run with no model call reported itself as a model success";
+        assert "no model call was made" in run.agent_note;
+        assert "TRAPDOOR_DRAFT_MODE=cached" in run.agent_note;
+        assert "did not settle" not in run.agent_note,
+            "cached mode attempted the ReAct loop rather than skipping it";
+        assert run.tool_calls == [],
+            f"a skipped ReAct loop logged tool calls: {run.tool_calls}";
+
+        # And the deterministic scan still finds the real defect.
+        assert run.hypothesis.defect_pattern == "TEMPORAL_DEADLOCK";
+        assert run.hypothesis.clause_id == "C5";
+        assert run.hypothesis.probe_case_id == "C-001";
+        assert run.confirmed;
+        assert run.trace.verdict == Verdict.DENIED;
+        assert run.trace.first_failing_clause == "C5";
+        assert run.attempt_id != "";
+    } finally {
+        _ = _set_draft_mode(prior);
+    }
 }
