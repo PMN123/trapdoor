@@ -56,9 +56,10 @@ Built by a two-person team at JacHacks SF, 26 July 2026.
 **History and research**
 
 13. [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) — every material decision, why, and the evidence
-14. [`docs/CHANGELOG_2026-07-25.md`](docs/CHANGELOG_2026-07-25.md) — what changed in the 25 July revision
-15. [`docs/research/`](docs/research/) — rules, rubric, past winners, competitive landscape
-16. [`docs/product/RISK_REGISTER.md`](docs/product/RISK_REGISTER.md) · [`ALTERNATIVES.md`](docs/product/ALTERNATIVES.md)
+14. [`docs/BUILD_LOG_2026-07-26.md`](docs/BUILD_LOG_2026-07-26.md) — build-day prompts, discussions, commits, validation, and handoffs
+15. [`docs/CHANGELOG_2026-07-25.md`](docs/CHANGELOG_2026-07-25.md) — what changed in the 25 July revision
+16. [`docs/research/`](docs/research/) — rules, rubric, past winners, competitive landscape
+17. [`docs/product/RISK_REGISTER.md`](docs/product/RISK_REGISTER.md) · [`ALTERNATIVES.md`](docs/product/ALTERNATIVES.md)
 
 ---
 
