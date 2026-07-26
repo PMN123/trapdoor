@@ -301,3 +301,87 @@ test "the walker overrules the model when the hypothesis is wrong" {
     assert not run.confirmed,
         "a hypothesis naming the wrong clause must not be reported as confirmed";
 }
+
+
+# ==========================================================================
+# PHASE 3 - minimisation, the patch cycle, the freeze, and the blind boundary.
+#
+# One test owns the whole lifecycle. `PatchCandidate.status` is graph state,
+# and each pytest worker seeds its own root, so the lifecycle test is the
+# only test in this file allowed to call run_regression or freeze_proposal -
+# everything else stays read-only and the ordering stops mattering.
+# ==========================================================================
+
+glob EXPECTED_MINIMAL_FACTS: list[str] = [
+    "category=c09",
+    "renewal_category=c09",
+    "ead_expires_on=2021-09-01",
+    "renewal_filed_on=2021-07-15",
+    "as_of=2022-03-15",
+    "renewal_pending=true",
+    "continuing_eligibility=yes"
+];
+
+test "the minimiser reduces the counterexample to a 1-minimal fact set" {
+    finding = minimise_finding("C-001");
+    assert finding.found;
+    assert finding.violated_invariant == "I1";
+    assert len(finding.original_facts) == 11;
+    assert finding.minimal_facts == EXPECTED_MINIMAL_FACTS,
+        f"minimal set drifted: {finding.minimal_facts}";
+    assert len(finding.removed_facts) == 4;
+    dropped_ids = [entry.split("=")[0] for entry in finding.removed_facts];
+    assert dropped_ids == ["label", "renewal_denied", "control_kind", "notes"],
+        f"removed set drifted: {dropped_ids}";
+
+    # 1-minimality is the claim, so it gets asserted directly rather than
+    # inferred from the greedy pass: every surviving fact was deleted once
+    # more against the final set and the violation died each time.
+    assert finding.one_minimal;
+    assert len(finding.minimality_checks) == len(EXPECTED_MINIMAL_FACTS);
+    for line in finding.minimality_checks {
+        assert line.endswith("violation gone"),
+            f"a fact in the minimal set is not load-bearing: {line}";
+    }
+
+    # 1 baseline + 11 greedy deletions + 7 minimality re-checks.
+    assert finding.evaluations == 19, f"expected 19 evaluations, got {finding.evaluations}";
+}
+
+
+test "the minimiser leaves no trace on the graph it minimised" {
+    before = engine_status();
+    _ = minimise_finding("C-001");
+    _ = minimise_finding("C-001");
+    after = engine_status();
+    # Nineteen evaluations per call, all against detached probe applicants.
+    # If any of them had been connected to root, case_count would have moved.
+    assert after.case_count == before.case_count == 7;
+    assert after.clause_count == before.clause_count == 5;
+    assert len(list_cases()) == 7;
+}
+
+
+test "the minimiser returns the identical finding on a second run" {
+    first = minimise_finding("C-001");
+    second = minimise_finding("C-001");
+    assert first.finding_id == second.finding_id;
+    assert first.minimal_facts == second.minimal_facts;
+    assert first.removed_facts == second.removed_facts;
+    assert first.removal_order == second.removal_order;
+    assert first.minimality_checks == second.minimality_checks;
+    assert first.evaluations == second.evaluations;
+    assert first.summary == second.summary;
+}
+
+
+test "the minimiser refuses to invent a finding where there is no violation" {
+    # C-002 is inside the window and C-007 has not expired. Neither shows the
+    # continuity violation, and a minimiser that returned something anyway
+    # would be the most damaging bug this engine could have.
+    for case_id in ["C-002", "C-007", "C-003", "C-nonexistent"] {
+        view = minimise_finding(case_id);
+        assert not view.found, f"{case_id} is not a counterexample but produced a finding";
+        assert view.minimal_facts == [];
+    }
+}

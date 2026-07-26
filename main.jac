@@ -44,15 +44,19 @@ found - never what a model said.
 import os;
 import from jaclang.byllm.lib { Model }
 import from engine.clauses { check_clause }
+import from engine.repair {
+    CANONICAL_CASEBOOK, CONTINUITY_INVARIANT, EAD_FACT_ORDER, all_facts,
+    fact_text, finding_summary, violates_continuity, without_facts
+}
 import from engine.ead_2022 {
     EAD_SNAPSHOT_DATE, ensure_graph, source_hash
 }
 import from engine.policy {
     Applicant, Attempt, CaseBook, Clause, ClauseCheck, ClauseStatus, Concerns,
-    Contains, Guards,
-    Holds, Invariant, Ledger, Logged, Outcome, PatchOverlay, Policy, Precedes,
-    Produced,
-    Source, Sourced,
+    Contains, Finding, Found, Guards,
+    Holds, Invariant, Ledger, Logged, Minimises, Outcome,
+    PatchOverlay, Policy, Precedes,
+    Produced, Source, Sourced,
     Verdict
 }
 
@@ -129,6 +133,9 @@ obj TraceView {
 }
 
 glob EAD_CITATION_SHORT: str = "8 CFR 274a.13(d)";
+
+# The one case Phase 3 is about: the worker who complied and lost anyway.
+glob FINDING_CASE_ID: str = "C-001";
 
 # ==========================================================================
 # The evaluator.
@@ -662,6 +669,284 @@ def:pub run_probe(goal: str) -> ProbeRun {
     );
 }
 
+# ==========================================================================
+# PHASE 3 - deterministic minimisation, the patch cycle, and the freeze.
+#
+# The order below is the order the demo runs in, and each step is a gate on
+# the next: minimise the counterexample, stage two repairs, regress them
+# against the whole control pack, freeze what survives, and only then open
+# the answer key. No model appears anywhere in this section except in
+# `draft_repair`, which is decorative - it drafts, it never decides.
+# ==========================================================================
+
+obj FactView {
+    has fact_id: str;
+    has value: str;
+    has kept: bool;
+    has verdict_without_it: str;
+}
+
+obj FindingView {
+    has finding_id: str;
+    has case_id: str;
+    has violated_invariant: str;
+    has invariant_heading: str;
+    has summary: str;
+    has original_facts: list[str];
+    has removed_facts: list[str];
+    has minimal_facts: list[str];
+    has removal_order: list[str];
+    has minimality_checks: list[str];
+    has facts: list[FactView];
+    has one_minimal: bool;
+    has evaluations: int;
+    has found: bool;
+    has note: str;
+}
+
+# ==========================================================================
+# The minimiser.
+#
+# Delta debugging, done as a walker. It lands on root, walks the case book to
+# the applicant it was asked about, and then deletes one fact at a time in a
+# fixed order, re-running the real `Evaluate` walker after every deletion and
+# keeping the deletion only when the continuity violation survives it.
+#
+# Nothing here reads a clock, a model or the network, and the probes it
+# evaluates are detached `Applicant` nodes that were never connected to root -
+# so twenty evaluations later the graph is exactly as it was and
+# `list_cases()` still returns seven.
+#
+# The last pass is the one that matters. Greedy deletion alone does not prove
+# 1-minimality, because an early deletion can mask a later one, so once the
+# set has settled the walker goes back and deletes each *surviving* fact one
+# more time to show the violation dies without it.
+# ==========================================================================
+
+walker Minimise {
+    has case_id: str;
+    has reports: list[Finding] = [];
+
+    has subject: Applicant | None = None;
+    has final_clause_id: str = "";
+    has evaluations: int = 0;
+    has baseline_violates: bool = False;
+    has violation_reason: str = "";
+    has original_facts: list[str] = [];
+    has removed_ids: list[str] = [];
+    has kept_ids: list[str] = [];
+    has removal_order: list[str] = [];
+    has minimality_checks: list[str] = [];
+    has one_minimal: bool = False;
+
+    can start with Root entry {
+        for book in [here --> [?:CaseBook]] {
+            if book.book_id == CANONICAL_CASEBOOK {
+                for candidate in [book ->:Holds:-> [?:Applicant]] {
+                    if candidate.case_id == self.case_id {
+                        visit candidate;
+                    }
+                }
+            }
+        }
+    }
+
+    can reduce with Applicant entry {
+        self.subject = here;
+        ladder = _ordered_clauses();
+        self.final_clause_id = ladder[len(ladder) - 1].clause_id;
+        self.original_facts = all_facts(here);
+
+        # Baseline. If the untouched record does not violate the invariant
+        # there is nothing to minimise, and inventing a finding anyway would
+        # be the single most dishonest thing this engine could do.
+        base = self._spawn_probe([]);
+        self.baseline_violates = violates_continuity(
+            base.verdict, base.first_failing_clause, base.steps, self.final_clause_id
+        );
+        self.violation_reason = base.reason;
+        if not self.baseline_violates {
+            skip;
+        }
+
+        removed: list[str] = [];
+        for fact_id in EAD_FACT_ORDER {
+            self.removal_order.append(fact_id);
+            trial = removed + [fact_id];
+            if self._still_violates(trial) {
+                removed = trial;
+            }
+        }
+        self.removed_ids = removed;
+        self.kept_ids = [
+            fact_id for fact_id in EAD_FACT_ORDER if fact_id not in removed
+        ];
+
+        # 1-minimality: every fact that survived must be load-bearing.
+        holds = True;
+        for fact_id in self.kept_ids {
+            survives = self._still_violates(removed + [fact_id]);
+            if survives {
+                holds = False;
+            }
+            outcome_word = "STILL VIOLATES" if survives else "violation gone";
+            self.minimality_checks.append(f"{fact_id}: {outcome_word}");
+        }
+        self.one_minimal = holds;
+    }
+
+    can settle with Root exit {
+        subject = self.subject;
+        if subject is None {
+            skip;
+        }
+        if not self.baseline_violates {
+            skip;
+        }
+        report self._persist_finding(subject);
+    }
+
+    """Run the real evaluator over a detached copy with `removed` unasserted."""
+    def _spawn_probe(removed: list[str]) -> Evaluate {
+        source = self.subject;
+        probe = without_facts(source, removed) if source is not None else None;
+        walk = root spawn Evaluate(
+            case_id=self.case_id, override_subject=probe, emit_report=False
+        );
+        self.evaluations += 1;
+        return walk;
+    }
+
+    def _still_violates(removed: list[str]) -> bool {
+        walk = self._spawn_probe(removed);
+        return violates_continuity(
+            walk.verdict, walk.first_failing_clause, walk.steps, self.final_clause_id
+        );
+    }
+
+    """Write the finding to the ledger, reusing the node so re-runs do not pile up."""
+    def _persist_finding(subject: Applicant) -> Finding {
+        minimal = [fact_text(subject, fact_id) for fact_id in self.kept_ids];
+        dropped = [fact_text(subject, fact_id) for fact_id in self.removed_ids];
+        ledgers = [root --> [?:Ledger]];
+        ledger = ledgers[0];
+        finding_id = f"F-{self.case_id}";
+        known = [ledger ->:Found:-> [?:Finding]];
+        matching = [item for item in known if item.finding_id == finding_id];
+
+        if len(matching) > 0 {
+            record = matching[0];
+        } else {
+            record = Finding(
+                finding_id=finding_id,
+                case_id=self.case_id,
+                violated_invariant=CONTINUITY_INVARIANT
+            );
+            ledger +>:Found:+> record;
+            record +>:Minimises:+> subject;
+        }
+        record.original_facts = [item for item in self.original_facts];
+        record.removed_facts = dropped;
+        record.minimal_facts = minimal;
+        record.removal_order = [item for item in self.removal_order];
+        record.minimality_checks = [item for item in self.minimality_checks];
+        record.one_minimal = self.one_minimal;
+        record.evaluations = self.evaluations;
+        record.summary = finding_summary(
+            self.case_id, len(minimal), len(dropped), self.violation_reason
+        );
+        return record;
+    }
+}
+
+
+# --------------------------------------------------------------------------
+# Phase 3 endpoints. Additive - every v1 name and shape above is untouched.
+# --------------------------------------------------------------------------
+
+"""The invariant heading, for the finding panel."""
+def _invariant_heading(invariant_id: str) -> str {
+    policy = ensure_graph();
+    for invariant in [policy ->:Guards:-> [?:Invariant]] {
+        if invariant.invariant_id == invariant_id {
+            return invariant.heading;
+        }
+    }
+    return "";
+}
+
+
+"""Join the minimiser's per-fact result back into one ordered display list."""
+def _fact_views(record: Finding) -> list[FactView] {
+    checks: dict[str, str] = {};
+    for line in record.minimality_checks {
+        parts = line.split(": ");
+        if len(parts) == 2 {
+            checks[parts[0]] = parts[1];
+        }
+    }
+    views: list[FactView] = [];
+    for entry in record.original_facts {
+        bits = entry.split("=");
+        fact_id = bits[0];
+        value = "=".join(bits[1:]);
+        kept = entry in record.minimal_facts;
+        note = checks.get(fact_id, "not load-bearing - removed") if kept else "removed";
+        views.append(FactView(fact_id=fact_id, value=value, kept=kept, verdict_without_it=note));
+    }
+    return views;
+}
+
+
+def _finding_view(record: Finding) -> FindingView {
+    return FindingView(
+        finding_id=record.finding_id,
+        case_id=record.case_id,
+        violated_invariant=record.violated_invariant,
+        invariant_heading=_invariant_heading(record.violated_invariant),
+        summary=record.summary,
+        original_facts=[item for item in record.original_facts],
+        removed_facts=[item for item in record.removed_facts],
+        minimal_facts=[item for item in record.minimal_facts],
+        removal_order=[item for item in record.removal_order],
+        minimality_checks=[item for item in record.minimality_checks],
+        facts=_fact_views(record),
+        one_minimal=record.one_minimal,
+        evaluations=record.evaluations,
+        found=True,
+        note=""
+    );
+}
+
+
+def:pub minimise_finding(case_id: str) -> FindingView {
+    _ = ensure_graph();
+    walk = root spawn Minimise(case_id=case_id);
+    if len(walk.reports) == 0 {
+        return FindingView(
+            finding_id="",
+            case_id=case_id,
+            violated_invariant=CONTINUITY_INVARIANT,
+            invariant_heading=_invariant_heading(CONTINUITY_INVARIANT),
+            summary="",
+            original_facts=[item for item in walk.original_facts],
+            removed_facts=[],
+            minimal_facts=[],
+            removal_order=[],
+            minimality_checks=[],
+            facts=[],
+            one_minimal=False,
+            evaluations=walk.evaluations,
+            found=False,
+            note=f"No continuity violation to minimise for case id '{case_id}'. The "
+                + "minimiser reports nothing rather than manufacturing a finding."
+        );
+    }
+    return _finding_view(walk.reports[0]);
+}
+
+
+
 # --------------------------------------------------------------------------
 # P2 mounts the client here at integration:
 #     cl {
@@ -694,5 +979,22 @@ with entry:__main__ {
         print(f"[{marker}] {view.case_id}  {view.verdict}");
         print(f"         trace: {joined}   first failing clause: {failed}");
         print(f"         {view.reason}");
+    }
+
+    # ------------------------------------------------------------------
+    # Phase 3, end to end. This is the demo path, and running this file
+    # twice must print exactly the same minimal facts, the same matrix
+    # and the same hash both times.
+    # ------------------------------------------------------------------
+    print("");
+    print("--- MINIMISE ------------------------------------------------");
+    finding = minimise_finding(FINDING_CASE_ID);
+    print(f"  {finding.finding_id}  violates {finding.violated_invariant}  "
+        + f"({finding.evaluations} evaluations, 1-minimal={finding.one_minimal})");
+    print(f"  original ({len(finding.original_facts)}): " + ", ".join(finding.original_facts));
+    print(f"  removed  ({len(finding.removed_facts)}): " + ", ".join(finding.removed_facts));
+    print(f"  MINIMAL  ({len(finding.minimal_facts)}): " + ", ".join(finding.minimal_facts));
+    for line in finding.minimality_checks {
+        print(f"      drop {line}");
     }
 }

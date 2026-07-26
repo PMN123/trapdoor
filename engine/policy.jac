@@ -119,12 +119,22 @@ node Attempt {
 }
 
 node Finding {
-    """A minimised counterexample plus the invariant it violates."""
+    """A minimised counterexample plus the invariant it violates.
+
+    `minimal_facts` is 1-minimal: every fact still in it is load-bearing, and
+    `minimality_checks` records what deleting each one does to the violation.
+    """
     has finding_id: str;
     has case_id: str;
     has violated_invariant: str;
     has minimal_facts: list[str] = [];
     has summary: str = "";
+    has original_facts: list[str] = [];
+    has removed_facts: list[str] = [];
+    has removal_order: list[str] = [];
+    has minimality_checks: list[str] = [];
+    has one_minimal: bool = False;
+    has evaluations: int = 0;
 }
 
 node PatchCandidate {
@@ -163,6 +173,7 @@ edge Logged: Ledger --> Attempt {}
 edge Concerns: Attempt --> Outcome {}
 edge Minimises: Finding --> Applicant {}
 edge Patches: PatchCandidate --> Clause {}
+edge Found: Ledger --> Finding {}
 
 # --------------------------------------------------------------------------
 # Plain data carried between the evaluator and its callers.
