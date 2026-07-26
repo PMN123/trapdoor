@@ -1,7 +1,6 @@
-# Agent setup IS committed as of 26 July — there are two of us now, and both people's
-# Claude Code and Codex sessions need identical instructions and the same 40 version-matched
-# Jac guides. All Markdown, so `.gitattributes` keeps it out of the language bar.
-# (Previously ignored to keep commits clean; sharing beats tidiness on a two-person team.)
+# Agent setup is committed because both teammates need identical instructions. Claude Code uses
+# the project Jac MCP rather than exported Jac skill files; unrelated workflow/design skills remain
+# tracked. Codex uses its own Jac MCP connection.
 
 # Secrets — never commit. Checked before every push.
 .env

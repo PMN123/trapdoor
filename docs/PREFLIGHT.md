@@ -227,6 +227,10 @@ If a Jac MCP server exists, **wire it into Claude Code and Codex before 10:45.**
 zero-hand-written-code build, giving your agents authoritative Jac tooling is worth more than any
 other prep. If it doesn't exist, fall back to pasting `JAC_GROUND_TRUTH.md` into every session.
 
+**Build-day correction from Ayush:** Claude Code must use the live MCP, not exported
+`.claude/skills/jac-*` files. The project `.mcp.json` runs `jac mcp --mode full`; approve it with
+`/mcp` in each checkout.
+
 Also open <https://jac-gpt.jaseci.org> in a tab and leave it there. When an agent and the compiler
 disagree, Jac GPT breaks the tie faster than you will.
 
@@ -281,13 +285,15 @@ Toolchain is **Jac 0.34.6**; several commands below have drifted — see the res
 | 2.4 | Tool calling actually invokes the tool | ✅ **live on LOCAL Qwen** (tool really fired) |
 | 2.5 | `jac start` serves a page | ✅ |
 | 2.6 | Client renders data from a walker | ✅ |
-| 3 | MCP checked / Jac GPT open | ✅ **`jac mcp` exists** + 40 guides exported to `.claude/skills/` |
+| 3 | MCP checked / Jac GPT open | ✅ **`jac mcp` exists**; project config added, per-machine approval required |
 | 4 | Read the meals jacpack | ⚠️ **stale (169 errors)** — use the `--kind web-app` scaffold instead |
-| 5 | Agents loaded with ground truth | ✅ tooling ready (skills exported; wire `jac mcp`) |
+| 5 | Agents loaded with ground truth | ✅ Claude instructed to use MCP, not exported Jac skills |
 
-**No open items.** Both AI tests pass **free on local Qwen** (`ollama_chat/qwen3.6`) — no key required.
-Claude stays an optional one-line demo-day upgrade (`LLM_MODEL=claude-… jac start`). Details in
-`PREFLIGHT_RESULTS.md`. Reproduce: `cd ~/jac-scratch/llmtest && jac run main.jac && jac run tooltest.jac`.
+**Application checks pass on 0.34.6.** Two organizer follow-ups are open: confirm the exact accepted
+Jac semver, and approve the project Jac MCP in each teammate's Claude Code. Both AI tests pass
+**free on local Qwen** (`ollama_chat/qwen3.6`) — no key required. Claude stays an optional one-line
+demo-day upgrade (`LLM_MODEL=claude-… jac start`). Details in `PREFLIGHT_RESULTS.md`. Reproduce:
+`cd ~/jac-scratch/llmtest && jac run main.jac && jac run tooltest.jac`.
 
 **If 2.3 or 2.4 fail and you can't fix them by 10:45:** the fallback is a deterministic-only
 Trapdoor with the red-team loop replaced by an explicit search over generated fact combinations.

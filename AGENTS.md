@@ -4,14 +4,22 @@ Read this first, every session. Applies to **Codex and Claude Code alike**. Full
 `docs/PREFLIGHT_RESULTS.md`. Original ground truth: `docs/JAC_GROUND_TRUTH.md` (but where the two
 disagree, `PREFLIGHT_RESULTS.md` wins — it was verified against the installed compiler).
 
-## Toolchain: Jac 0.34.6
+## Toolchain: verified on Jac 0.34.6; organizer version gate pending
+
+The current project pin and every completed validation use Jac 0.34.6. Ayush's build-day note says
+to make sure the event toolchain is “either 16 or 30,” but no full semantic version was supplied.
+Do not silently downgrade: confirm whether this means 0.16.x or 0.30.x, and the exact patch release,
+then test it in isolation before changing `jac.toml`.
 
 Do not assume older-Jac syntax from memory. Before writing Jac, consult authoritative sources:
 
-- **Run `jac guide --search <topic>`** or `jac guide <name>` (e.g. `jac-walker-patterns`,
-  `jac-node-edge-patterns`, `jac-by-llm`, `jac-sv-endpoints`, `jac-cl-components`). 40 version-matched guides.
-- **Use the `jac` MCP server** if wired in: tools `validate_jac`, `check_syntax`, `search_docs`,
-  `get_example`, `explain_error`, `format_jac`.
+- **Claude Code must use the project `jac` MCP server, not exported Jac skill files.** Approve
+  `.mcp.json` with `/mcp`; start with `understand_jac_and_jaseci`, fetch
+  `jac://guide/pitfalls` and `jac://guide/patterns`, then fetch the task-specific `jac://...`
+  resources. Use `validate_jac`, `check_syntax`, `search_docs`, `get_example`, `explain_error`,
+  and `format_jac` through that live server.
+- **Codex should use the same `jac` MCP server.** Shell `jac guide --search <topic>` /
+  `jac guide <name>` remains the emergency human-readable fallback.
 - **Validate before running:** `jac check <file>` (or MCP `validate_jac`) on every file you touch.
   The compiler's error messages are precise — trust them over your priors.
 
@@ -71,8 +79,8 @@ These cost real time and are **not** in the guides. Check here before assuming y
 Before any `*.cl.jac` or CSS work, P2 must read the vendored
 `design-taste-frontend` skill and `docs/strategy/UI_TASTE_BRIEF.md`. TasteSkill explicitly excludes
 dashboards and data tables, so use its brief inference, redesign audit, consistency locks,
-accessibility rules, anti-slop rules, and final preflight as a review layer. The Jac client skills,
-frozen walker contract, existing stack, and repository rules take precedence over its
+accessibility rules, anti-slop rules, and final preflight as a review layer. The Jac MCP client
+resources, frozen walker contract, existing stack, and repository rules take precedence over its
 React/Next/npm, landing-page, imagery, and motion prescriptions.
 
 This gate does not change ownership: P2 alone edits client Jac and styling; P1 alone mounts the

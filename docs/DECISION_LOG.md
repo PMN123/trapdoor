@@ -6,6 +6,30 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D22. Claude uses Jac MCP only; P2 gets a CSS/tooling wait-window task
+
+**Trigger.** Ayush told the team to inspect JacHammer, use the Jac MCP with Claude Code instead of
+exported skill files, and verify that the Jac version is “either 16 or 30.” The user then asked for
+work P2 can complete while waiting for P1's corrected integration SHA.
+
+**Decision.** Add a portable project `.mcp.json` for `jac mcp --mode full`, make the live MCP
+mandatory for Claude, and remove only the 40 tracked `.claude/skills/jac-*` exports. Preserve
+non-Jac Claude skills and Codex's Jac MCP. Each teammate must approve the project server in `/mcp`.
+
+Do not downgrade the active compiler yet. The installed and pinned toolchain is 0.34.6, while the
+organizer note does not identify full 0.16.x/0.30.x semvers; all current compiler evidence is
+0.34.6-specific. Obtain the exact allowed patch version and test it separately before changing
+`jac.toml`.
+
+P2 may work concurrently on MCP/version verification, public JacHammer research, CSS-only
+readability/accessibility corrections, and a live-contract field map. P2 must not touch the
+adapter, client state machine, server contract, final screenshots, or P1 integration until the
+exact mounted SHA exists. Those independent CSS commits can then be cherry-picked by SHA.
+
+Full evidence and exact wait-window prompt: R011 in `docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
 ### D21. Phase 3 and the first client pass remain blocked at the integrity gate
 
 **Trigger.** P1 and P2 each reported their assigned work complete and asked for independent

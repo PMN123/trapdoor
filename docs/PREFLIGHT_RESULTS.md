@@ -17,12 +17,13 @@ prep docs describe; the corrections below matter tomorrow morning.
 | 2.4 | Tool calling invokes tool | ✅ **live, on LOCAL Qwen** | real tool invocation confirmed (~5s) |
 | 2.5 | `jac start` serves a page | ✅ | HTTP 200 on :8000 |
 | 2.6 | Client renders from a walker | ✅ | full POST/LIST round-trip over `/walker/<Name>` |
-| 3 | MCP / tooling | ✅ **exceeded** | `jac mcp` server exists + `jac guide` skills exported |
+| 3 | MCP / tooling | ✅ server / ⏳ client approval | project `.mcp.json`; approve once in each Claude Code checkout |
 | 4 | Reference app | ⚠️ | meals jacpack is **stale** (169 `jac check` errors) — use the scaffold instead |
-| 5 | Agents loaded | ✅ (tooling) | 40 Jac skills exported to `.claude/skills/` |
+| 5 | Agents loaded | ✅ instructions | Claude uses live Jac MCP; exported Claude Jac skills retired per organizer note |
 
-**Preflight is effectively 10/10 — and the AI runs free on the local model.** No API key was needed:
-both byLLM tests pass live on local Qwen. Claude remains a one-line swap for the demo (see below).
+**The application preflight was 10/10 on 0.34.6, and the AI runs free on the local model.** No API
+key was needed: both byLLM tests pass live on local Qwen. The organizer's exact-version
+clarification and per-machine Claude MCP approval are now separate open toolchain gates.
 
 ---
 
@@ -112,27 +113,26 @@ So: **build free on local, keep Claude credits as an optional demo-day upgrade**
 
 ## Authoritative Jac tooling for the agents (the highest-leverage prep)
 
-Both of these kill the "agents hallucinate Jac" risk `JAC_GROUND_TRUTH.md` was written to mitigate:
+Ayush's build-day instruction is **MCP with Claude Code, not exported Jac skill files**. The live
+compiler server is therefore the only Claude Jac reference surface:
 
-1. **Exported skills — DONE.** `jac guide --export .claude/skills` wrote **40 version-matched guides**
-   as Claude Code skills (gitignored). Any Claude Code session opened in this repo auto-loads them.
-   Start points: `jac-project-kinds`, `jac-core-cheatsheet`, `jac-walker-patterns`,
-   `jac-node-edge-patterns`, `jac-by-llm`, `jac-sv-endpoints`, `jac-cl-components`.
-2. **MCP server — TO WIRE.** `jac mcp` (stdio) exposes **46 resources + 19 tools**, including
+1. **MCP server — PROJECT CONFIGURED.** `jac mcp --mode full` exposes **46 resources + 19 tools**,
+   including
    `validate_jac` (full type-check), `check_syntax`, `explain_error`, `search_docs`, `get_example`,
-   `format_jac`, `get_ast`. Wire it into Claude Code so agents validate their own Jac against the real
-   compiler before running:
+   `format_jac`, and `get_ast`. `.mcp.json` contains the portable project configuration. Each
+   teammate must launch Claude Code in the checkout, approve `jac` through `/mcp`, and confirm it is
+   green before Jac work.
 
-   ```bash
-   claude mcp add jac -- jac mcp          # Claude Code; add --scope user to make it global
-   ```
+2. **Exported Claude Jac skills — RETIRED.** `.claude/skills/jac-*` is deliberately absent so Claude
+   cannot silently substitute a copied guide for the connected live compiler. Non-Jac workflow and
+   design skills remain available.
 
 ### Cross-agent (Claude Code ⇄ Codex) — the setup works for both
 
 Alternating between Claude and Codex is a first-class goal. What each reads:
 
-- **Claude Code:** the 40 exported skills in `.claude/skills/` (auto-loaded in this repo) + the project
-  `CLAUDE.md` (points at this doc) + the `jac` MCP server.
+- **Claude Code:** `CLAUDE.md` plus the approved project `jac` MCP server. Do not use exported Jac
+  skill files.
 - **Codex:** does **not** read Claude skills. It reads **`AGENTS.md`** at the repo root (auto, walks up
   from cwd) — created here, it carries the same corrections + points at this doc. Wire the MCP server
   into `~/.codex/config.toml` (it already has an `[mcp_servers]` section):
@@ -143,14 +143,14 @@ Alternating between Claude and Codex is a first-class goal. What each reads:
   args = ["mcp"]
   ```
 
-- **Both** can also just run `jac guide --search <topic>` / `jac guide <name>` and `jac check <file>`
-  directly in the shell — universal, no MCP needed. Tell Codex explicitly: *validate every Jac file with
-  `jac check` (or the MCP `validate_jac` tool) before running, and consult `jac guide` before inventing
-  syntax.* Restart Codex after editing its config.
+- **Both** still run `jac check <file>` as the commit gate. Shell `jac guide` is an emergency
+  human-readable fallback, not Claude's normal source.
 
 ## Environment notes
 
 - System Python is **3.14.6**; irrelevant — the installer bundles its own 3.12 runtime.
 - `jac` binary: `~/.local/bin/jac` (on PATH).
+- Organizer version clarification remains open: the installed and pinned version is 0.34.6, while
+  Ayush said “either 16 or 30.” Obtain the exact full semver before changing the compiler.
 - macOS lacks `timeout(1)`; use `gtimeout` (coreutils) or background+kill if you need it.
 - Scratch work lives in `~/jac-scratch/` (hello, graph, ai_mock, ai, agent, demo/, meals/).
