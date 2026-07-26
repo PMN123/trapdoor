@@ -6,6 +6,33 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D20. TasteSkill is an adapted UI audit, not a dashboard generator
+
+**Trigger.** The user asked to use TasteSkill so the shipped frontend does not look generically
+AI-generated and to integrate that discipline into the existing plan.
+
+**Decision.** Vendor the reviewed `design-taste-frontend` v2 skill at exact upstream commit
+`e988add20dab0fa97d7a76781c48961c8184288e` for both Codex and Claude. Apply it through
+`docs/strategy/UI_TASTE_BRIEF.md` as an audit and hard preflight. The design read is a
+single-screen, trust-first regulatory evidence instrument for agency staff and judges. The fixed
+dials are variance 4, motion 2, and density 7.
+
+**Scope adaptation.** TasteSkill itself excludes dashboards and data tables. Trapdoor therefore
+keeps its real four-panel workbench, semantic table/log, Jac client, native CSS, frozen contract,
+and P1/P2 ownership boundary. Its landing-page hero, required imagery, React/Next/npm defaults, and
+advanced motion rules do not apply. No dependency, endpoint, route, field, feature, or legal claim
+changes for this decision.
+
+**Gate.** Before screenshots or video, P2 must pass the project-specific checks for projector
+readability, visible focus, one theme/action-accent/radius system, structural status cues, honest
+locked/fallback states, contract parity, three target resolutions, and the five-second first-failure
+test. This bounded gate survives the plan's "cut polish and animation first" fallback.
+
+Full handoff: `docs/strategy/UI_TASTE_BRIEF.md`. Build receipt: R007 in
+`docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
 ### D19. Firecrawl is a gated post-freeze answer-key witness, not a new ingester
 
 **Trigger.** Organizers announced a late Best Use of Firecrawl subtrack, judged on centrality,

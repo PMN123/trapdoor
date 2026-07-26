@@ -66,6 +66,20 @@ These cost real time and are **not** in the guides. Check here before assuming y
 - Tests: use `MockLLM` (`config={"outputs":[...]}`) so `jac test` never hits a live model.
 - Demo-day Claude swap (optional): `LLM_MODEL=claude-haiku-4-5-20251001 jac start` with `ANTHROPIC_API_KEY` set.
 
+## Frontend design gate
+
+Before any `*.cl.jac` or CSS work, P2 must read the vendored
+`design-taste-frontend` skill and `docs/strategy/UI_TASTE_BRIEF.md`. TasteSkill explicitly excludes
+dashboards and data tables, so use its brief inference, redesign audit, consistency locks,
+accessibility rules, anti-slop rules, and final preflight as a review layer. The Jac client skills,
+frozen walker contract, existing stack, and repository rules take precedence over its
+React/Next/npm, landing-page, imagery, and motion prescriptions.
+
+This gate does not change ownership: P2 alone edits client Jac and styling; P1 alone mounts the
+client or changes `main.jac` and `jac.toml`. Add no UI dependency or feature to satisfy a taste rule.
+The bounded visual gate must pass before screenshots and video even when animation and other polish
+have been cut.
+
 ## Committing — atomic commits are mandatory
 
 Same rules for Codex and Claude Code. Claude Code has this as the `atomic-commit` skill

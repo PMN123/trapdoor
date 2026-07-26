@@ -78,11 +78,19 @@ P1 skips the 11:00 workshop and builds.
 |---|---|
 | 10:45–11:00 | Clone into a **separate directory**, `jac --version` → 0.34.6, read `../PREFLIGHT_RESULTS.md` |
 | 11:00–12:00 | **Jac workshop.** Bring back anything the compiler docs got wrong and any rubric detail the briefing left ambiguous |
-| 12:00–3:30 | **Codex 5.6 session** → `*.cl.jac`: four panels + the live agent activity log. Built against **fixtures**, never against a running engine |
+| 12:00–3:30 | **Codex 5.6 session** → `*.cl.jac`: read `UI_TASTE_BRIEF.md`, audit first, then build four panels + the live agent activity log against **fixtures**, never a running engine |
 | 12:00–2:00 | **Claude session, in parallel** → the eCFR ingester as an isolated module that writes a file P1's engine reads. Zero file overlap |
 | 2:00–3:00 | Social-impact evidence pass (below) + walk the room, count the field |
-| 3:30–4:30 | Integrate with P1 |
+| 3:30–4:30 | Integrate with P1 and pass the bounded `UI_TASTE_BRIEF.md` visual gate before freeze |
 | 4:30–5:50 | Video, Devpost draft, screenshots, reset testing |
+
+### UI taste is a gate, not scope
+
+The vendored `design-taste-frontend` skill is an audit and preflight layer for P2, adapted in
+[`UI_TASTE_BRIEF.md`](UI_TASTE_BRIEF.md). It does not generate Trapdoor's dashboard architecture,
+add a dependency, reopen copy or contract decisions, or buy animation time. If polish is cut, keep
+the readable type, focus states, one-theme/accent/radius system, honest states, and five-second
+first-failure test.
 
 ---
 
