@@ -38,20 +38,47 @@ found - never what a model said.
 #
 # PROVISIONAL (Phase 2, shape frozen so the agent panel is not blocked):
 #   run_probe(goal: str)            -> ProbeRun
+#
+# PHASE 3 - additive. Every name and shape above is unchanged.
+#
+#   minimise_finding(case_id: str)     -> FindingView
+#   list_patch_candidates()            -> list[PatchView]      (broad, then narrow)
+#   run_regression(patch_id: str)      -> RegressionResult
+#   replay_patch_cycle()               -> list[RegressionResult]
+#   freeze_proposal(patch_id: str)     -> ProposalView
+#   get_frozen_proposal(patch_id: str) -> ProposalView
+#   reveal_answer_key(patch_id: str)   -> AnswerKeyView
+#   draft_repair()                     -> PatchDraftRun
+#
+#   PatchStatus   "STAGED" | "ACCEPTED" | "REJECTED"
+#   patch ids     "BROAD_UNCONDITIONAL_540" | "NARROW_ELIGIBLE_540"
+#
+# The gate is real: reveal_answer_key stays locked until the patch is
+# ACCEPTED by run_regression AND sealed by freeze_proposal. A locked view
+# has every answer-key field blank and a populated lock_reason - render the
+# reason, never treat a blank citation as "loading".
 # ==========================================================================
 """
 
 import os;
 import from jaclang.byllm.lib { Model }
 import from engine.clauses { check_clause }
+import from engine.answer_key { AnswerKeyView, reveal }
+import from engine.repair {
+    CANONICAL_CASEBOOK, CONTINUITY_INVARIANT, EAD_FACT_ORDER, all_facts,
+    canonical_payload, ensure_patches, fact_text, finding_summary, payload_hash,
+    staged_patches, violates_continuity, without_facts, NARROW_PATCH_ID,
+    BROAD_PATCH_ID, PROPOSED_EXTENSION_DAYS
+}
 import from engine.ead_2022 {
     EAD_SNAPSHOT_DATE, ensure_graph, source_hash
 }
 import from engine.policy {
     Applicant, Attempt, CaseBook, Clause, ClauseCheck, ClauseStatus, Concerns,
-    Contains, Guards,
-    Holds, Invariant, Ledger, Logged, Outcome, Policy, Precedes, Produced,
-    Source, Sourced,
+    Contains, Finding, Found, FrozenProposal, Freezes, Guards,
+    Holds, Invariant, Ledger, Logged, Minimises, Outcome, PatchCandidate,
+    PatchOverlay, PatchStatus, Patches, Policy, Precedes,
+    Produced, Proposes, Source, Sourced, Stages,
     Verdict
 }
 
@@ -129,6 +156,9 @@ obj TraceView {
 
 glob EAD_CITATION_SHORT: str = "8 CFR 274a.13(d)";
 
+# The one case Phase 3 is about: the worker who complied and lost anyway.
+glob FINDING_CASE_ID: str = "C-001";
+
 # ==========================================================================
 # The evaluator.
 #
@@ -148,6 +178,25 @@ walker Evaluate {
     has policy_version: str = EAD_SNAPSHOT_DATE;
     has reports: list[Outcome] = [];
 
+    # --- Phase 3 additions. All four default to the Phase 1 behaviour, so
+    # --- every existing caller and every existing test is untouched.
+    #
+    # `override_subject` evaluates an applicant record that is NOT in the
+    # graph. The minimiser needs it: it deletes one fact at a time from a
+    # detached copy of the applicant, and a detached node is unreachable from
+    # root, so `list_cases()` and the control pack never see the probes.
+    has override_subject: Applicant | None = None;
+    # `overlay` runs the ladder under a staged patch. See `PatchOverlay`.
+    has overlay: PatchOverlay | None = None;
+    # Verified on 0.34.6: a nested `root spawn` leaves the INNER walker's own
+    # `.reports` empty and appends its reported values to the OUTER walker's
+    # report list instead - which would drop `Outcome` objects into
+    # `Regress.reports: list[RegressionResult]`. Nested callers therefore
+    # spawn with `emit_report=False` and read `.outcome` and the other `has`
+    # fields directly, which is the documented pattern anyway.
+    has emit_report: bool = True;
+    has outcome: Outcome | None = None;
+
     has applicant: Applicant | None = None;
     has steps: list[ClauseCheck] = [];
     has trace: list[str] = [];
@@ -156,10 +205,14 @@ walker Evaluate {
     has reason: str = "";
 
     can locate_case with Root entry {
-        for book in [here --> [?:CaseBook]] {
-            for candidate in [book ->:Holds:-> [?:Applicant]] {
-                if candidate.case_id == self.case_id {
-                    self.applicant = candidate;
+        if self.override_subject is not None {
+            self.applicant = self.override_subject;
+        } else {
+            for book in [here --> [?:CaseBook]] {
+                for candidate in [book ->:Holds:-> [?:Applicant]] {
+                    if candidate.case_id == self.case_id {
+                        self.applicant = candidate;
+                    }
                 }
             }
         }
@@ -188,7 +241,7 @@ walker Evaluate {
         if subject is None {
             skip;
         }
-        check = check_clause(here, subject);
+        check = self._apply(here, subject);
         self.trace.append(here.clause_id);
         self.steps.append(check);
 
@@ -211,7 +264,41 @@ walker Evaluate {
             self.reason = f"All {len(self.trace)} clauses of {EAD_CITATION_SHORT} are "
                 + f"satisfied as of {subject.as_of}.";
         }
-        report self._persist();
+        persisted = self._persist();
+        self.outcome = persisted;
+        if self.emit_report {
+            report persisted;
+        }
+    }
+
+    """Test one rung, through the staged overlay when there is one.
+
+    The authoritative `Clause` node is read, never written. A patch can do
+    exactly two things here - substitute the target rung's parameter, or waive
+    a rung that sits earlier in the ladder than the target - and both last
+    only for this traversal. A waived rung is still visited and still lands in
+    the trace, marked PATCH_BYPASS, so a broad repair shows the safeguards it
+    switched off rather than quietly skipping them.
+    """
+    def _apply(clause: Clause, subject: Applicant) -> ClauseCheck {
+        ov = self.overlay;
+        if ov is None {
+            return check_clause(clause, subject, clause.param_days);
+        }
+        if ov.bypasses_predecessors and clause.precedence < ov.target_precedence {
+            return ClauseCheck(
+                clause_id=clause.clause_id,
+                status=ClauseStatus.PASS,
+                code="PATCH_BYPASS",
+                reason=f"Waived by staged patch {ov.patch_id}: this safeguard is not "
+                    + "evaluated under the proposed text."
+            );
+        }
+        days = clause.param_days;
+        if clause.clause_id == ov.target_clause_id and ov.param_days >= 0 {
+            days = ov.param_days;
+        }
+        return check_clause(clause, subject, days);
     }
 
     def _persist -> Outcome {
@@ -604,6 +691,865 @@ def:pub run_probe(goal: str) -> ProbeRun {
     );
 }
 
+# ==========================================================================
+# PHASE 3 - deterministic minimisation, the patch cycle, and the freeze.
+#
+# The order below is the order the demo runs in, and each step is a gate on
+# the next: minimise the counterexample, stage two repairs, regress them
+# against the whole control pack, freeze what survives, and only then open
+# the answer key. No model appears anywhere in this section except in
+# `draft_repair`, which is decorative - it drafts, it never decides.
+# ==========================================================================
+
+obj FactView {
+    has fact_id: str;
+    has value: str;
+    has kept: bool;
+    has verdict_without_it: str;
+}
+
+obj FindingView {
+    has finding_id: str;
+    has case_id: str;
+    has violated_invariant: str;
+    has invariant_heading: str;
+    has summary: str;
+    has original_facts: list[str];
+    has removed_facts: list[str];
+    has minimal_facts: list[str];
+    has removal_order: list[str];
+    has minimality_checks: list[str];
+    has facts: list[FactView];
+    has one_minimal: bool;
+    has evaluations: int;
+    has found: bool;
+    has note: str;
+}
+
+obj PatchView {
+    has patch_id: str;
+    has kind: str;
+    has target_clause_id: str;
+    has target_citation: str;
+    has proposed_text: str;
+    has proposed_param_days: int;
+    has bypasses_predecessors: bool;
+    has rationale: str;
+    has status: PatchStatus;
+    has rejected_because: str;
+}
+
+obj RegressionRow {
+    has case_id: str;
+    has label: str;
+    has control_kind: str;
+    has expectation: str;
+    has baseline_verdict: Verdict;
+    has baseline_first_failing: str;
+    has baseline_trace: list[str];
+    has patched_verdict: Verdict;
+    has patched_first_failing: str;
+    has patched_trace: list[str];
+    has patched_reason: str;
+    has changed: bool;
+    has ok: bool;
+    has note: str;
+}
+
+obj RegressionResult {
+    has patch_id: str;
+    has patch_kind: str;
+    has status: PatchStatus;
+    has accepted: bool;
+    has rows: list[RegressionRow];
+    has target_case_id: str;
+    has target_flipped: bool;
+    has first_escaped_control: str;
+    has rejected_because: str;
+    has failure_count: int;
+    has authoritative_param_days: int;
+    has policy_version: str;
+}
+
+obj ProposalView {
+    has proposal_id: str;
+    has patch_id: str;
+    has finding_id: str;
+    has frozen: bool;
+    has canonical_payload: str;
+    has sha256: str;
+    has note: str;
+}
+
+obj PatchDraft {
+    has target_clause_id: str;
+    has kind: str;
+    has proposed_param_days: int;
+    has proposed_text: str;
+    has rationale: str;
+}
+
+obj PatchDraftRun {
+    has draft: PatchDraft;
+    has draft_status: str;
+    has draft_note: str;
+    has agrees_with_staged: bool;
+    has staged_patch_id: str;
+}
+
+# ==========================================================================
+# The minimiser.
+#
+# Delta debugging, done as a walker. It lands on root, walks the case book to
+# the applicant it was asked about, and then deletes one fact at a time in a
+# fixed order, re-running the real `Evaluate` walker after every deletion and
+# keeping the deletion only when the continuity violation survives it.
+#
+# Nothing here reads a clock, a model or the network, and the probes it
+# evaluates are detached `Applicant` nodes that were never connected to root -
+# so twenty evaluations later the graph is exactly as it was and
+# `list_cases()` still returns seven.
+#
+# The last pass is the one that matters. Greedy deletion alone does not prove
+# 1-minimality, because an early deletion can mask a later one, so once the
+# set has settled the walker goes back and deletes each *surviving* fact one
+# more time to show the violation dies without it.
+# ==========================================================================
+
+walker Minimise {
+    has case_id: str;
+    has reports: list[Finding] = [];
+
+    has subject: Applicant | None = None;
+    has final_clause_id: str = "";
+    has evaluations: int = 0;
+    has baseline_violates: bool = False;
+    has violation_reason: str = "";
+    has original_facts: list[str] = [];
+    has removed_ids: list[str] = [];
+    has kept_ids: list[str] = [];
+    has removal_order: list[str] = [];
+    has minimality_checks: list[str] = [];
+    has one_minimal: bool = False;
+
+    can start with Root entry {
+        for book in [here --> [?:CaseBook]] {
+            if book.book_id == CANONICAL_CASEBOOK {
+                for candidate in [book ->:Holds:-> [?:Applicant]] {
+                    if candidate.case_id == self.case_id {
+                        visit candidate;
+                    }
+                }
+            }
+        }
+    }
+
+    can reduce with Applicant entry {
+        self.subject = here;
+        ladder = _ordered_clauses();
+        self.final_clause_id = ladder[len(ladder) - 1].clause_id;
+        self.original_facts = all_facts(here);
+
+        # Baseline. If the untouched record does not violate the invariant
+        # there is nothing to minimise, and inventing a finding anyway would
+        # be the single most dishonest thing this engine could do.
+        base = self._spawn_probe([]);
+        self.baseline_violates = violates_continuity(
+            base.verdict, base.first_failing_clause, base.steps, self.final_clause_id
+        );
+        self.violation_reason = base.reason;
+        if not self.baseline_violates {
+            skip;
+        }
+
+        removed: list[str] = [];
+        for fact_id in EAD_FACT_ORDER {
+            self.removal_order.append(fact_id);
+            trial = removed + [fact_id];
+            if self._still_violates(trial) {
+                removed = trial;
+            }
+        }
+        self.removed_ids = removed;
+        self.kept_ids = [
+            fact_id for fact_id in EAD_FACT_ORDER if fact_id not in removed
+        ];
+
+        # 1-minimality: every fact that survived must be load-bearing.
+        holds = True;
+        for fact_id in self.kept_ids {
+            survives = self._still_violates(removed + [fact_id]);
+            if survives {
+                holds = False;
+            }
+            outcome_word = "STILL VIOLATES" if survives else "violation gone";
+            self.minimality_checks.append(f"{fact_id}: {outcome_word}");
+        }
+        self.one_minimal = holds;
+    }
+
+    can settle with Root exit {
+        subject = self.subject;
+        if subject is None {
+            skip;
+        }
+        if not self.baseline_violates {
+            skip;
+        }
+        report self._persist_finding(subject);
+    }
+
+    """Run the real evaluator over a detached copy with `removed` unasserted."""
+    def _spawn_probe(removed: list[str]) -> Evaluate {
+        source = self.subject;
+        probe = without_facts(source, removed) if source is not None else None;
+        walk = root spawn Evaluate(
+            case_id=self.case_id, override_subject=probe, emit_report=False
+        );
+        self.evaluations += 1;
+        return walk;
+    }
+
+    def _still_violates(removed: list[str]) -> bool {
+        walk = self._spawn_probe(removed);
+        return violates_continuity(
+            walk.verdict, walk.first_failing_clause, walk.steps, self.final_clause_id
+        );
+    }
+
+    """Write the finding to the ledger, reusing the node so re-runs do not pile up."""
+    def _persist_finding(subject: Applicant) -> Finding {
+        minimal = [fact_text(subject, fact_id) for fact_id in self.kept_ids];
+        dropped = [fact_text(subject, fact_id) for fact_id in self.removed_ids];
+        ledgers = [root --> [?:Ledger]];
+        ledger = ledgers[0];
+        finding_id = f"F-{self.case_id}";
+        known = [ledger ->:Found:-> [?:Finding]];
+        matching = [item for item in known if item.finding_id == finding_id];
+
+        if len(matching) > 0 {
+            record = matching[0];
+        } else {
+            record = Finding(
+                finding_id=finding_id,
+                case_id=self.case_id,
+                violated_invariant=CONTINUITY_INVARIANT
+            );
+            ledger +>:Found:+> record;
+            record +>:Minimises:+> subject;
+        }
+        record.original_facts = [item for item in self.original_facts];
+        record.removed_facts = dropped;
+        record.minimal_facts = minimal;
+        record.removal_order = [item for item in self.removal_order];
+        record.minimality_checks = [item for item in self.minimality_checks];
+        record.one_minimal = self.one_minimal;
+        record.evaluations = self.evaluations;
+        record.summary = finding_summary(
+            self.case_id, len(minimal), len(dropped), self.violation_reason
+        );
+        return record;
+    }
+}
+
+# ==========================================================================
+# The regression.
+#
+# `Regress` resolves a staged patch into a `PatchOverlay`, walks the case
+# book, and evaluates every control twice - once under the pinned rule and
+# once under the patch. It is the only thing in the codebase permitted to
+# move a `PatchCandidate.status`, which is why an LLM cannot activate a
+# repair even in principle: no tool it holds reaches this walker.
+#
+# What each control is *for* is derived from its own baseline rather than
+# declared, so the rule cannot drift out of sync with the pack: whatever was
+# eligible must stay eligible, whatever was denied must stay denied, whatever
+# needed review must still need it, and the one case the finding is about
+# must flip.
+# ==========================================================================
+
+walker Regress {
+    has patch_id: str;
+    has target_case_id: str = "C-001";
+    has reports: list[RegressionResult] = [];
+
+    has patch: PatchCandidate | None = None;
+    has overlay: PatchOverlay | None = None;
+    has rows: list[RegressionRow] = [];
+    has failures: list[str] = [];
+    has first_escaped: str = "";
+    has target_flipped: bool = False;
+
+    can start with Root entry {
+        # Index into a filtered list rather than narrowing an optional: on
+        # 0.34.6 a `PatchCandidate | None` narrowed by a guard goes back to
+        # optional across the next statement (E1099).
+        matches = [item for item in staged_patches() if item.patch_id == self.patch_id];
+        if len(matches) == 0 {
+            skip;
+        }
+        picked = matches[0];
+        self.patch = picked;
+        ladder = _ordered_clauses();
+        targets = [item for item in ladder if item.clause_id == picked.target_clause_id];
+        if len(targets) == 0 {
+            skip;
+        }
+        target = targets[0];
+        self.overlay = PatchOverlay(
+            patch_id=picked.patch_id,
+            target_clause_id=target.clause_id,
+            target_precedence=target.precedence,
+            param_days=picked.proposed_param_days,
+            bypasses_predecessors=picked.bypasses_predecessors
+        );
+        for book in [here --> [?:CaseBook]] {
+            if book.book_id == CANONICAL_CASEBOOK {
+                visit book;
+            }
+        }
+    }
+
+    can scan with CaseBook entry {
+        visit [here ->:Holds:-> [?:Applicant]];
+    }
+
+    can compare with Applicant entry {
+        base = root spawn Evaluate(case_id=here.case_id, emit_report=False);
+        patched = root spawn Evaluate(
+            case_id=here.case_id, overlay=self.overlay, emit_report=False
+        );
+
+        expectation = "MUST_STAY_NEEDS_REVIEW";
+        if here.case_id == self.target_case_id {
+            expectation = "TARGET_MUST_FLIP";
+        } elif base.verdict == Verdict.ELIGIBLE {
+            expectation = "MUST_STAY_ELIGIBLE";
+        } elif base.verdict == Verdict.DENIED {
+            expectation = "MUST_STAY_DENIED";
+        }
+
+        want = Verdict.ELIGIBLE;
+        if expectation == "MUST_STAY_DENIED" {
+            want = Verdict.DENIED;
+        } elif expectation == "MUST_STAY_NEEDS_REVIEW" {
+            want = Verdict.NEEDS_REVIEW;
+        }
+        ok = patched.verdict == want;
+
+        note = "";
+        if expectation == "TARGET_MUST_FLIP" {
+            self.target_flipped = ok;
+            note = "the counterexample this repair exists to fix - now covered"
+                if ok
+                else f"the repair does not reach its own counterexample: still {patched.verdict}";
+        } elif ok {
+            note = f"unchanged at {patched.verdict}, as required";
+        } elif expectation == "MUST_STAY_DENIED" {
+            if self.first_escaped == "" {
+                self.first_escaped = here.case_id;
+            }
+            note = "ESCAPED - an invalid control that must stay DENIED is now "
+                + f"{patched.verdict}. {here.label}.";
+        } else {
+            note = f"REGRESSED - was {base.verdict} under the pinned rule, "
+                + f"is {patched.verdict} under this patch.";
+        }
+        if not ok {
+            self.failures.append(f"{here.case_id} ({expectation}): {note}");
+        }
+
+        self.rows.append(RegressionRow(
+            case_id=here.case_id,
+            label=here.label,
+            control_kind=here.control_kind,
+            expectation=expectation,
+            baseline_verdict=base.verdict,
+            baseline_first_failing=base.first_failing_clause,
+            baseline_trace=[item for item in base.trace],
+            patched_verdict=patched.verdict,
+            patched_first_failing=patched.first_failing_clause,
+            patched_trace=[item for item in patched.trace],
+            patched_reason=patched.reason,
+            changed=base.verdict != patched.verdict,
+            ok=ok,
+            note=note
+        ));
+    }
+
+    can settle with Root exit {
+        report self._decide();
+    }
+
+    """Accept or reject, write the status, and say exactly what escaped."""
+    def _decide -> RegressionResult {
+        # Re-derive from the graph and index, rather than narrowing
+        # `PatchCandidate | None`: on 0.34.6 a `return` guard does not narrow
+        # an optional the way a `skip` guard does (E1099).
+        matches = [item for item in staged_patches() if item.patch_id == self.patch_id];
+        if len(matches) == 0 {
+            return RegressionResult(
+                patch_id=self.patch_id,
+                patch_kind="",
+                status=PatchStatus.STAGED,
+                accepted=False,
+                rows=[],
+                target_case_id=self.target_case_id,
+                target_flipped=False,
+                first_escaped_control="",
+                rejected_because=f"No staged patch is filed under id '{self.patch_id}'.",
+                failure_count=0,
+                authoritative_param_days=0,
+                policy_version=EAD_SNAPSHOT_DATE
+            );
+        }
+        picked = matches[0];
+
+        ladder = _ordered_clauses();
+        authoritative = 0;
+        for clause in ladder {
+            if clause.clause_id == picked.target_clause_id {
+                authoritative = clause.param_days;
+            }
+        }
+
+        accepted = self.target_flipped and len(self.failures) == 0;
+        reason = "";
+        if accepted {
+            picked.status = PatchStatus.ACCEPTED;
+            picked.rejected_because = "";
+        } else {
+            joined = "; ".join(self.failures);
+            if self.first_escaped != "" {
+                reason = f"REJECTED. Staged patch {picked.patch_id} lets {self.first_escaped} "
+                    + "through: it is an invalid control that must stay DENIED under any "
+                    + "repair, and this patch makes it eligible. First invalid control that "
+                    + f"escapes: {self.first_escaped}. {len(self.failures)} control(s) failed "
+                    + f"in total - {joined}";
+            } elif not self.target_flipped {
+                reason = f"REJECTED. Staged patch {picked.patch_id} does not fix "
+                    + f"{self.target_case_id}, which is the counterexample it was drafted "
+                    + f"against. {joined}";
+            } else {
+                reason = f"REJECTED. {joined}";
+            }
+            picked.status = PatchStatus.REJECTED;
+            picked.rejected_because = reason;
+        }
+
+        return RegressionResult(
+            patch_id=picked.patch_id,
+            patch_kind=picked.kind,
+            status=picked.status,
+            accepted=accepted,
+            rows=[item for item in self.rows],
+            target_case_id=self.target_case_id,
+            target_flipped=self.target_flipped,
+            first_escaped_control=self.first_escaped,
+            rejected_because=reason,
+            failure_count=len(self.failures),
+            authoritative_param_days=authoritative,
+            policy_version=EAD_SNAPSHOT_DATE
+        );
+    }
+}
+
+# --------------------------------------------------------------------------
+# Phase 3 endpoints. Additive - every v1 name and shape above is untouched.
+# --------------------------------------------------------------------------
+
+"""The invariant heading, for the finding panel."""
+def _invariant_heading(invariant_id: str) -> str {
+    policy = ensure_graph();
+    for invariant in [policy ->:Guards:-> [?:Invariant]] {
+        if invariant.invariant_id == invariant_id {
+            return invariant.heading;
+        }
+    }
+    return "";
+}
+
+
+"""Join the minimiser's per-fact result back into one ordered display list."""
+def _fact_views(record: Finding) -> list[FactView] {
+    checks: dict[str, str] = {};
+    for line in record.minimality_checks {
+        parts = line.split(": ");
+        if len(parts) == 2 {
+            checks[parts[0]] = parts[1];
+        }
+    }
+    views: list[FactView] = [];
+    for entry in record.original_facts {
+        bits = entry.split("=");
+        fact_id = bits[0];
+        value = "=".join(bits[1:]);
+        kept = entry in record.minimal_facts;
+        note = checks.get(fact_id, "not load-bearing - removed") if kept else "removed";
+        views.append(FactView(fact_id=fact_id, value=value, kept=kept, verdict_without_it=note));
+    }
+    return views;
+}
+
+
+def _finding_view(record: Finding) -> FindingView {
+    return FindingView(
+        finding_id=record.finding_id,
+        case_id=record.case_id,
+        violated_invariant=record.violated_invariant,
+        invariant_heading=_invariant_heading(record.violated_invariant),
+        summary=record.summary,
+        original_facts=[item for item in record.original_facts],
+        removed_facts=[item for item in record.removed_facts],
+        minimal_facts=[item for item in record.minimal_facts],
+        removal_order=[item for item in record.removal_order],
+        minimality_checks=[item for item in record.minimality_checks],
+        facts=_fact_views(record),
+        one_minimal=record.one_minimal,
+        evaluations=record.evaluations,
+        found=True,
+        note=""
+    );
+}
+
+
+def:pub minimise_finding(case_id: str) -> FindingView {
+    _ = ensure_graph();
+    walk = root spawn Minimise(case_id=case_id);
+    if len(walk.reports) == 0 {
+        return FindingView(
+            finding_id="",
+            case_id=case_id,
+            violated_invariant=CONTINUITY_INVARIANT,
+            invariant_heading=_invariant_heading(CONTINUITY_INVARIANT),
+            summary="",
+            original_facts=[item for item in walk.original_facts],
+            removed_facts=[],
+            minimal_facts=[],
+            removal_order=[],
+            minimality_checks=[],
+            facts=[],
+            one_minimal=False,
+            evaluations=walk.evaluations,
+            found=False,
+            note=f"No continuity violation to minimise for case id '{case_id}'. The "
+                + "minimiser reports nothing rather than manufacturing a finding."
+        );
+    }
+    return _finding_view(walk.reports[0]);
+}
+
+
+def _patch_view(patch: PatchCandidate) -> PatchView {
+    citation = "";
+    for clause in _ordered_clauses() {
+        if clause.clause_id == patch.target_clause_id {
+            citation = clause.citation;
+        }
+    }
+    return PatchView(
+        patch_id=patch.patch_id,
+        kind=patch.kind,
+        target_clause_id=patch.target_clause_id,
+        target_citation=citation,
+        proposed_text=patch.proposed_text,
+        proposed_param_days=patch.proposed_param_days,
+        bypasses_predecessors=patch.bypasses_predecessors,
+        rationale=patch.rationale,
+        status=patch.status,
+        rejected_because=patch.rejected_because
+    );
+}
+
+
+def:pub list_patch_candidates -> list[PatchView] {
+    return [_patch_view(patch) for patch in staged_patches()];
+}
+
+
+def:pub run_regression(patch_id: str) -> RegressionResult {
+    _ = ensure_patches();
+    walk = root spawn Regress(patch_id=patch_id);
+    return walk.reports[0];
+}
+
+
+"""Replay the whole patch cycle in the order the demo runs it."""
+def:pub replay_patch_cycle -> list[RegressionResult] {
+    _ = ensure_patches();
+    results: list[RegressionResult] = [];
+    for patch_id in [BROAD_PATCH_ID, NARROW_PATCH_ID] {
+        results.append(run_regression(patch_id));
+    }
+    return results;
+}
+
+# --------------------------------------------------------------------------
+# The freeze. Nothing downstream of this may be reached without it.
+# --------------------------------------------------------------------------
+
+def _locked_proposal(patch_id: str, note: str) -> ProposalView {
+    return ProposalView(
+        proposal_id="",
+        patch_id=patch_id,
+        finding_id="",
+        frozen=False,
+        canonical_payload="",
+        sha256="",
+        note=note
+    );
+}
+
+
+def:pub freeze_proposal(patch_id: str) -> ProposalView {
+    _ = ensure_patches();
+    matches = [item for item in staged_patches() if item.patch_id == patch_id];
+    if len(matches) == 0 {
+        return _locked_proposal(patch_id, f"No staged patch is filed under id '{patch_id}'.");
+    }
+    patch = matches[0];
+    if patch.status != PatchStatus.ACCEPTED {
+        return _locked_proposal(
+            patch_id,
+            f"Patch {patch_id} is {patch.status} - only a patch the regression accepted "
+                + "can be frozen. Run run_regression first."
+        );
+    }
+
+    ledgers = [root --> [?:Ledger]];
+    findings = [ledgers[0] ->:Found:-> [?:Finding]];
+    wanted = f"F-{FINDING_CASE_ID}";
+    owned = [item for item in findings if item.finding_id == wanted];
+    if len(owned) == 0 {
+        return _locked_proposal(
+            patch_id,
+            f"Patch {patch_id} has no minimised finding behind it. Run minimise_finding "
+                + f"on {FINDING_CASE_ID} first - a proposal with no counterexample is not "
+                + "evidence of anything."
+        );
+    }
+    finding = owned[0];
+
+    clauses = [item for item in _ordered_clauses() if item.clause_id == patch.target_clause_id];
+    if len(clauses) == 0 {
+        return _locked_proposal(patch_id, f"Patch {patch_id} targets a clause that is not in the ladder.");
+    }
+    clause = clauses[0];
+
+    payload = canonical_payload(finding, clause, patch);
+    digest = payload_hash(payload);
+
+    sealed = [patch ->:Freezes:-> [?:FrozenProposal]];
+    if len(sealed) > 0 {
+        existing = sealed[0];
+        # Re-freezing is idempotent by design: the payload is a pure function
+        # of the finding, the clause and the patch, so a second call must
+        # reproduce the same digest or something upstream has moved.
+        existing.canonical_payload = payload;
+        existing.sha256 = digest;
+        existing.frozen = True;
+        return _proposal_view(existing);
+    }
+
+    proposal = FrozenProposal(
+        proposal_id=f"P-{patch_id}",
+        patch_id=patch_id,
+        finding_id=finding.finding_id,
+        canonical_payload=payload,
+        sha256=digest,
+        frozen=True,
+        note="Sealed before the answer key was reachable. The digest covers the finding, "
+            + "the target clause, the patch kind, the proposed text and the proposed "
+            + "parameter - change any one of them and this hash moves."
+    );
+    patch +>:Freezes:+> proposal;
+    if len([finding ->:Proposes:-> [?:PatchCandidate]]) == 0 {
+        finding +>:Proposes:+> patch;
+    }
+    return _proposal_view(proposal);
+}
+
+
+def _proposal_view(proposal: FrozenProposal) -> ProposalView {
+    return ProposalView(
+        proposal_id=proposal.proposal_id,
+        patch_id=proposal.patch_id,
+        finding_id=proposal.finding_id,
+        frozen=proposal.frozen,
+        canonical_payload=proposal.canonical_payload,
+        sha256=proposal.sha256,
+        note=proposal.note
+    );
+}
+
+
+def:pub get_frozen_proposal(patch_id: str) -> ProposalView {
+    _ = ensure_patches();
+    matches = [item for item in staged_patches() if item.patch_id == patch_id];
+    if len(matches) == 0 {
+        return _locked_proposal(patch_id, f"No staged patch is filed under id '{patch_id}'.");
+    }
+    sealed = [matches[0] ->:Freezes:-> [?:FrozenProposal]];
+    if len(sealed) == 0 {
+        return _locked_proposal(patch_id, f"Patch {patch_id} has not been frozen.");
+    }
+    return _proposal_view(sealed[0]);
+}
+
+# --------------------------------------------------------------------------
+# The answer key. Locked until a proposal is accepted AND frozen AND hashed.
+#
+# The strings live in engine/answer_key.jac and are reached through exactly
+# one imported symbol, so this file - the file that defines the agent's tool
+# grant - contains none of them.
+# --------------------------------------------------------------------------
+
+def:pub reveal_answer_key(patch_id: str) -> AnswerKeyView {
+    _ = ensure_patches();
+    matches = [item for item in staged_patches() if item.patch_id == patch_id];
+    if len(matches) == 0 {
+        return reveal(
+            False,
+            f"No staged patch is filed under id '{patch_id}'. The answer key stays shut.",
+            0, "", "", False, ""
+        );
+    }
+    patch = matches[0];
+    if patch.status == PatchStatus.STAGED {
+        return reveal(
+            False,
+            f"Patch {patch_id} is still STAGED. The answer key opens only after a repair "
+                + "has survived the regression and been frozen - looking first would make "
+                + "the retrodiction worthless.",
+            0, "", "", False, ""
+        );
+    }
+    if patch.status == PatchStatus.REJECTED {
+        return reveal(
+            False,
+            f"Patch {patch_id} was REJECTED by the regression. {patch.rejected_because}",
+            0, "", "", False, ""
+        );
+    }
+
+    sealed = [patch ->:Freezes:-> [?:FrozenProposal]];
+    if len(sealed) == 0 {
+        return reveal(
+            False,
+            f"Patch {patch_id} was accepted but never frozen. Call freeze_proposal first: "
+                + "an unhashed proposal can still be edited after the fact, which is exactly "
+                + "what the freeze exists to rule out.",
+            0, "", "", False, ""
+        );
+    }
+    proposal = sealed[0];
+    if not proposal.frozen or proposal.sha256 == "" {
+        return reveal(
+            False,
+            f"Patch {patch_id} has a proposal record but no SHA-256. Freeze it first.",
+            0, "", "", False, ""
+        );
+    }
+
+    test_key = "";
+    for clause in _ordered_clauses() {
+        if clause.clause_id == patch.target_clause_id {
+            test_key = clause.test_key;
+        }
+    }
+    return reveal(
+        True,
+        "",
+        patch.proposed_param_days,
+        patch.target_clause_id,
+        test_key,
+        patch.bypasses_predecessors,
+        proposal.sha256
+    );
+}
+
+# --------------------------------------------------------------------------
+# Typed patch drafting. Decorative on purpose: it drafts, it never decides.
+#
+# The deterministic candidates are what the regression runs, always. This
+# endpoint exists to show the model producing a *typed* repair rather than
+# prose, and to say out loud when it agrees with what was already staged.
+# A stall here costs nothing - the cached candidate is the one that ships.
+# --------------------------------------------------------------------------
+
+sem PatchDraft = "A proposed amendment to one clause of the regulation.";
+sem PatchDraft.target_clause_id = "The id of the single clause to amend, for example 'C5'.";
+sem PatchDraft.kind = "NARROW_PARAM when only the clause's numeric parameter changes; "
+    "BROAD_UNCONDITIONAL when earlier conditions would be waived.";
+sem PatchDraft.proposed_param_days = "The new number of days the automatic extension should run.";
+sem PatchDraft.proposed_text = "The replacement clause text, in the register of the original.";
+sem PatchDraft.rationale = "One sentence: why this change fixes the counterexample without "
+    "letting any non-compliant applicant through.";
+
+sem draft_patch = "You are drafting a minimal amendment to a federal regulation. You are given "
+    "a minimised counterexample - a worker who satisfied every condition of the rule and lost "
+    "work authorization anyway - and the text of the clause that failed them. Change as little "
+    "as possible. Every condition that is doing real work must survive your amendment; the only "
+    "thing you may relax is what the counterexample proves is too strict.";
+sem draft_patch.finding_summary = "The minimised counterexample and the facts that are load-bearing.";
+sem draft_patch.clause_text = "The current text of the clause that failed, and its parameter.";
+
+def draft_patch(finding_summary: str, clause_text: str) -> PatchDraft by llm();
+
+
+def:pub draft_repair -> PatchDraftRun {
+    _ = ensure_patches();
+    view = minimise_finding(FINDING_CASE_ID);
+    target = "";
+    text = "";
+    days = 0;
+    for clause in _ordered_clauses() {
+        if clause.test_key == "extension_window" {
+            target = clause.clause_id;
+            text = clause.text;
+            days = clause.param_days;
+        }
+    }
+    brief = f"{view.summary} Load-bearing facts: " + " | ".join(view.minimal_facts);
+    clause_brief = f"Clause {target} currently caps the automatic extension at {days} days: {text}";
+
+    status = "MODEL";
+    note = "";
+    try {
+        draft = draft_patch(brief, clause_brief);
+    } except Exception as err {
+        status = "FALLBACK_CACHED";
+        note = f"Typed drafting did not settle ({str(err)[:120]}); showing the cached "
+            + "deterministic candidate instead. The regression runs the staged candidates "
+            + "either way - drafting never decides anything.";
+        draft = PatchDraft(
+            target_clause_id=target,
+            kind="NARROW_PARAM",
+            proposed_param_days=PROPOSED_EXTENSION_DAYS,
+            proposed_text="",
+            rationale="Cached deterministic candidate."
+        );
+    }
+    staged = [item for item in staged_patches() if item.patch_id == NARROW_PATCH_ID];
+    agrees = False;
+    if len(staged) > 0 {
+        agrees = draft.proposed_param_days == staged[0].proposed_param_days
+            and draft.target_clause_id == staged[0].target_clause_id
+            and draft.kind == staged[0].kind;
+    }
+    if status == "MODEL" and note == "" {
+        note = "The model drafted a typed amendment. It is shown for comparison only - the "
+            + "regression below runs the deterministic staged candidates.";
+    }
+    return PatchDraftRun(
+        draft=draft,
+        draft_status=status,
+        draft_note=note,
+        agrees_with_staged=agrees,
+        staged_patch_id=NARROW_PATCH_ID
+    );
+}
+
 # --------------------------------------------------------------------------
 # P2 mounts the client here at integration:
 #     cl {
@@ -636,5 +1582,58 @@ with entry:__main__ {
         print(f"[{marker}] {view.case_id}  {view.verdict}");
         print(f"         trace: {joined}   first failing clause: {failed}");
         print(f"         {view.reason}");
+    }
+
+    # ------------------------------------------------------------------
+    # Phase 3, end to end. This is the demo path, and running this file
+    # twice must print exactly the same minimal facts, the same matrix
+    # and the same hash both times.
+    # ------------------------------------------------------------------
+    print("");
+    print("--- MINIMISE ------------------------------------------------");
+    finding = minimise_finding(FINDING_CASE_ID);
+    print(f"  {finding.finding_id}  violates {finding.violated_invariant}  "
+        + f"({finding.evaluations} evaluations, 1-minimal={finding.one_minimal})");
+    print(f"  original ({len(finding.original_facts)}): " + ", ".join(finding.original_facts));
+    print(f"  removed  ({len(finding.removed_facts)}): " + ", ".join(finding.removed_facts));
+    print(f"  MINIMAL  ({len(finding.minimal_facts)}): " + ", ".join(finding.minimal_facts));
+    for line in finding.minimality_checks {
+        print(f"      drop {line}");
+    }
+
+    for patch_id in [BROAD_PATCH_ID, NARROW_PATCH_ID] {
+        print("");
+        print(f"--- REGRESS {patch_id} ---");
+        result = run_regression(patch_id);
+        for row in result.rows {
+            flag = "ok " if row.ok else "BAD";
+            print(f"  [{flag}] {row.case_id}  {row.baseline_verdict} -> {row.patched_verdict}"
+                + f"   ({row.expectation})");
+        }
+        print(f"  => {result.status}   target flipped={result.target_flipped}   "
+            + f"failures={result.failure_count}");
+        if not result.accepted {
+            print(f"  => first invalid control that escapes: {result.first_escaped_control}");
+            print(f"  => {result.rejected_because}");
+        }
+        print(f"  => authoritative {result.patch_id} target param_days still "
+            + f"{result.authoritative_param_days}");
+
+        sealed = freeze_proposal(patch_id);
+        if sealed.frozen {
+            print(f"  => FROZEN {sealed.proposal_id}  sha256 = {sealed.sha256}");
+        } else {
+            print(f"  => not frozen: {sealed.note}");
+        }
+        key = reveal_answer_key(patch_id);
+        if key.unlocked {
+            print(f"  => ANSWER KEY {key.citation} ({key.published_on}): "
+                + f"{key.amended_param_days} days");
+            print(f"     proposed {key.proposed_param_days} on {key.proposed_clause_id}  "
+                + f"parameter_match={key.parameter_match}  scope_match={key.scope_match}");
+            print(f"     claim: {key.claim_label}");
+        } else {
+            print(f"  => answer key LOCKED: {key.lock_reason}");
+        }
     }
 }

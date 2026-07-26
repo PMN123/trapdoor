@@ -4,6 +4,37 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ---
 
+## 2026-07-26 — Build day
+
+### D19. Firecrawl is a gated post-freeze answer-key witness, not a new ingester
+
+**Trigger.** Organizers announced a late Best Use of Firecrawl subtrack, judged on centrality,
+technical difficulty, and creativity. The prizes are Firecrawl credits. The core Trapdoor engine
+and UI remain the higher-priority path under the official JacHacks rubric.
+
+**Decision.** Consider Firecrawl only behind the **2:45 PM stretch gate**. If Phase 3's
+broad-reject/narrow-accept/freeze/hash path, the core test suite, and the first plain UI flow are all
+green, Firecrawl may consume the one stretch slot. It replaces the Medicaid stretch beat; the team
+does not attempt both. Until that gate, nobody edits code for this subtrack.
+
+**Permitted architecture.** Firecrawl acts as the post-freeze answer-key witness. A Jac-controlled
+reveal may scrape the allowlisted `87 FR 26614` page only after the proposal SHA-256 exists. Jac then
+validates and hashes the evidence, persists its receipt, and compares it with the frozen proposal.
+Firecrawl never enters the blind agent's tool grant and never replaces the pre-T eCFR ingestion path.
+
+**Why this qualifies if it ships.** The web is locked until the proposed repair is committed, so
+Firecrawl is part of a temporal evidence boundary rather than a decorative fetch. The reveal must
+require a Firecrawl-produced evidence artifact; otherwise the award is not selected.
+
+**Kill conditions.** Skip the subtrack if it takes more than 45 minutes, requires a new SDK or
+blind-boundary change, fails two of three latency checks, regresses deterministic tests, or weakens
+the four-minute demo. A disclosed Firecrawl-produced cached receipt is allowed as fallback. No key
+or secret is ever committed.
+
+Full discussion, evidence, and the prepared gated prompt: `docs/BUILD_LOG_2026-07-26.md` R004.
+
+---
+
 ## 2026-07-25 — Session 6 (late evening)
 
 ### D18. Session windows anchored on submission: 8:15 / 1:15 / 6:15 — user's tiling adopted

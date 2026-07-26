@@ -119,16 +119,33 @@ node Attempt {
 }
 
 node Finding {
-    """A minimised counterexample plus the invariant it violates."""
+    """A minimised counterexample plus the invariant it violates.
+
+    `minimal_facts` is 1-minimal: every fact still in it is load-bearing, and
+    `minimality_checks` records what deleting each one does to the violation.
+    """
     has finding_id: str;
     has case_id: str;
     has violated_invariant: str;
     has minimal_facts: list[str] = [];
     has summary: str = "";
+    has original_facts: list[str] = [];
+    has removed_facts: list[str] = [];
+    has removal_order: list[str] = [];
+    has minimality_checks: list[str] = [];
+    has one_minimal: bool = False;
+    has evaluations: int = 0;
 }
 
 node PatchCandidate {
-    """A proposed clause change. Created STAGED. Only the regression walker may accept it."""
+    """A proposed clause change. Created STAGED. Only the regression walker may accept it.
+
+    `bypasses_predecessors` is the single field separating the two candidates:
+    a narrow repair retunes its target rung and leaves every earlier rung
+    standing, a broad one waives them. Making that a field rather than a
+    special case inside the evaluator is why the regression can *name* what
+    escaped instead of just failing.
+    """
     has patch_id: str;
     has target_clause_id: str;
     has kind: str;
@@ -137,6 +154,24 @@ node PatchCandidate {
     has rationale: str = "";
     has status: PatchStatus = PatchStatus.STAGED;
     has rejected_because: str = "";
+    has bypasses_predecessors: bool = False;
+}
+
+node FrozenProposal {
+    """An accepted proposal, sealed before the answer key may be opened.
+
+    `sha256` is taken over `canonical_payload`, which is built from the
+    finding, the target clause, the patch kind, the proposed text and the
+    proposed parameter - so the hash moves if any of those move. Freezing is
+    what earns the right to look at what actually happened.
+    """
+    has proposal_id: str;
+    has patch_id: str;
+    has finding_id: str;
+    has canonical_payload: str;
+    has sha256: str = "";
+    has frozen: bool = False;
+    has note: str = "";
 }
 
 node CaseBook {
@@ -163,13 +198,40 @@ edge Logged: Ledger --> Attempt {}
 edge Concerns: Attempt --> Outcome {}
 edge Minimises: Finding --> Applicant {}
 edge Patches: PatchCandidate --> Clause {}
+edge Found: Ledger --> Finding {}
+edge Stages: Ledger --> PatchCandidate {}
+edge Proposes: Finding --> PatchCandidate {}
+edge Freezes: PatchCandidate --> FrozenProposal {}
 
 # --------------------------------------------------------------------------
 # Plain data carried between the evaluator and its callers.
 # --------------------------------------------------------------------------
 
+obj PatchOverlay {
+    """A staged patch's effect, carried by the evaluator for one traversal.
+
+    This is the mechanism that stops a proposal from touching the law. The
+    walker still reads the authoritative `Clause` node for everything; the
+    overlay may only substitute that rung's parameter, or waive a rung that
+    sits earlier in the ladder than the rung the patch targets. Both are
+    scoped to a single traversal and neither is ever written back, which is
+    why `C5.param_days` is still 180 after a regression run.
+    """
+    has patch_id: str = "";
+    has target_clause_id: str = "";
+    has target_precedence: int = 0;
+    has param_days: int = -1;
+    has bypasses_predecessors: bool = False;
+}
+
 obj ClauseCheck {
     has clause_id: str;
     has status: ClauseStatus;
     has reason: str;
+    # Stable machine-readable branch id, e.g. "CAP_ELAPSED". `reason` is prose
+    # for humans and may be reworded freely; `code` is what the minimiser and
+    # the regression walker compare on, so "denied at C5" and "denied at C5
+    # *because the 180-day cap elapsed*" stay distinguishable without anyone
+    # matching on English.
+    has code: str = "";
 }

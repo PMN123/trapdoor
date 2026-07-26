@@ -107,6 +107,24 @@ Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
 timeline *is* the audit trail. Never commit `.jac/`. Keep implementation commits inside the
 10:45 AM–7:15 PM hacking window.
 
+## Build-day documentation — mandatory
+
+`docs/BUILD_LOG_2026-07-26.md` is the append-only receipt for today's work. The main/orchestrating
+agent owns that file so parallel workers do not create conflicts. Every worker must return a compact
+receipt to the orchestrator instead of editing the log unless it was explicitly assigned ownership.
+
+After every user decision or agent handoff, record:
+
+- local timestamp, owner, agent/model, branch, and commit SHA when one exists;
+- the exact prompt when available; otherwise label the reconstruction **NORMALIZED**, never verbatim;
+- the decision or discussion outcome, files changed, and contract impact;
+- validation commands with actual results; and
+- review disposition and the next prompt or gate.
+
+Never record API keys, `.env` contents, credentials, private data, or hidden model reasoning. Record
+the user-visible decision and evidence instead. Material product choices also get a concise entry in
+`docs/DECISION_LOG.md`; do not duplicate full prompts there.
+
 ## Canonical example
 
 The `--kind web-app` scaffold type-checks clean and shows the whole stack (walker endpoints, typed

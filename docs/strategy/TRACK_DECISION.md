@@ -133,6 +133,12 @@ number, not the citation.
   application") conflicts; the rubric is later and more specific, and **the action is identical under
   either reading — maximise Use of Jac.** Worth one question to `#ask-an-organizer`, worth zero
   build time.
+- **Best Use of Firecrawl — conditional, not selected yet.** A late sponsor announcement added this
+  subtrack. Pursue it only after the 2:45 gate in D19: Firecrawl becomes the post-freeze answer-key
+  witness for the Federal Register reveal, never a blind-zone tool or replacement ingester. It
+  consumes the one stretch slot, so do not also start the Medicaid beat. Select the award only if the
+  shipped reveal actually requires a Firecrawl-produced evidence artifact and the live/cached mode
+  is labelled honestly.
 
 **Load-bearing test, applied before any claim:** if the feature backing a track claim could be
 removed without breaking the demo, the claim is decoration and does not get made.

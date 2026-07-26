@@ -1,9 +1,12 @@
 """Trapdoor engine - the pinned 8 CFR 274a.13 snapshot and the seeded graph.
 
 BLIND ZONE. Everything in this file describes the regulation **as it stood on
-2022-01-01**. Nothing here may reference the May 2022 temporary final rule
-(87 FR 26614), the December 2024 permanent rule, or the October 2025 removal.
-Those are the answer key and belong only to the post-freeze Grader.
+2022-01-01**. Nothing here may reference any later amendment to it - not the
+2022 rule, not the 2024 one, not the 2025 removal - by citation, date, or
+parameter. Those belong to `engine/answer_key.jac` and to nothing else, which
+is why this warning does not name them either: a blind-zone file that spells
+out the answer in its own docstring is still a blind-zone file with the answer
+in it.
 
 `ensure_graph()` is idempotent: it is safe to call on every import, every test,
 and every request. `jac run` persists the root graph in `.jac/`, so a seeder
@@ -19,36 +22,89 @@ import from engine.policy {
 glob EAD_POLICY_ID: str = "8cfr274a13";
 glob EAD_SNAPSHOT_DATE: str = "2022-01-01";
 glob EAD_CITATION: str = "8 CFR 274a.13";
-glob EAD_SOURCE_URL: str = "https://www.ecfr.gov/api/versioner/v1/full/2022-01-01/title-8.xml";
+glob EAD_SOURCE_URL: str =
+    "https://www.govinfo.gov/content/pkg/CFR-2022-title8-vol1/pdf/"
+    + "CFR-2022-title8-vol1-part274a.pdf";
 
-# Hand-transcribed condensed extract of the operative conditions, taken from the
-# 2022-01-01 text. It is a working extract, not a verbatim reproduction of the
-# whole section - `Source.provenance_note` says so on screen, and P2's ingester
-# replaces it with the sanitised eCFR body without any engine change.
+# Paragraph (d) transcribed from the official GPO print edition of 8 CFR
+# revised as of 1 January 2022 (the URL above), which is the authoritative
+# text for T = 2022-01-01. This is the operative paragraph in full, not a
+# paraphrase: the subparagraph numbering below is the numbering the section
+# actually carries, and it is what the clause ladder cites.
+#
+# Note for anyone checking the citations against the source: paragraph
+# (d)(1) has exactly THREE subparagraphs, (i) through (iii). There is no
+# (d)(1)(iv). Subparagraph (iii) states two independent conditions in one
+# sentence - continuing class eligibility, and no prerequisite adjudication
+# of an underlying application - which is why clauses C3 and C4 share it.
 glob EAD_SOURCE_BODY: str =
     "8 CFR 274a.13 - Application for employment authorization.\n"
-    + "(d) Automatic extension of Employment Authorization Documents (EADs).\n"
-    + "(1) An expiring EAD, and any employment authorization it evidences, is\n"
-    + "    automatically extended for a period not to exceed 180 days from the\n"
-    + "    date of expiration, provided that:\n"
-    + "    (i)   the renewal request is filed under a category designated as\n"
-    + "          eligible for the automatic extension;\n"
-    + "    (ii)  the renewal request is filed under the same category shown on\n"
-    + "          the face of the expiring EAD;\n"
-    + "    (iii) the renewal request was properly filed before the EAD expired; and\n"
-    + "    (iv)  the alien's eligibility for employment authorization continues\n"
-    + "          beyond the expiration of the EAD and no independent adjudication\n"
-    + "          of the underlying eligibility is a prerequisite.\n"
-    + "(3) The automatic extension terminates on the earlier of: the date USCIS\n"
-    + "    denies the renewal request, or the end of the 180-day period.\n";
+    + "\n"
+    + "(d) Renewal application - (1) Automatic extension of Employment\n"
+    + "Authorization Documents. Except as otherwise provided in this chapter or\n"
+    + "by law, notwithstanding 8 CFR 274a.14(a)(1)(i), the validity period of an\n"
+    + "expiring Employment Authorization Document (Form I-766) and, for aliens\n"
+    + "who are not employment authorized incident to status, also the attendant\n"
+    + "employment authorization, will be automatically extended for an additional\n"
+    + "period not to exceed 180 days from the date of such document's and such\n"
+    + "employment authorization's expiration if a request for renewal on a form\n"
+    + "designated by USCIS is:\n"
+    + "\n"
+    + "    (i) Properly filed as provided by form instructions before the\n"
+    + "    expiration date shown on the face of the Employment Authorization\n"
+    + "    Document, or during the filing period described in the applicable\n"
+    + "    Federal Register notice regarding procedures for obtaining Temporary\n"
+    + "    Protected Status-related EADs;\n"
+    + "\n"
+    + "    (ii) Based on the same employment authorization category as shown on\n"
+    + "    the face of the expiring Employment Authorization Document or is for\n"
+    + "    an individual approved for Temporary Protected Status whose EAD was\n"
+    + "    issued pursuant to 8 CFR 274a.12(c)(19); and\n"
+    + "\n"
+    + "    (iii) Based on a class of aliens whose eligibility to apply for\n"
+    + "    employment authorization continues notwithstanding expiration of the\n"
+    + "    Employment Authorization Document and is based on an employment\n"
+    + "    authorization category that does not require adjudication of an\n"
+    + "    underlying application or petition before adjudication of the renewal\n"
+    + "    application, including aliens described in 8 CFR 274a.12(a)(12)\n"
+    + "    granted Temporary Protected Status and pending applicants for\n"
+    + "    Temporary Protected Status who are issued an EAD under 8 CFR\n"
+    + "    274a.12(c)(19), as may be announced on the USCIS Web site.\n"
+    + "\n"
+    + "(2) Terms and conditions. Any extension authorized under this paragraph\n"
+    + "(d) shall be subject to any conditions and limitations noted in the\n"
+    + "immediately preceding employment authorization.\n"
+    + "\n"
+    + "(3) Termination. Employment authorization automatically extended pursuant\n"
+    + "to paragraph (d)(1) of this section will automatically terminate the\n"
+    + "earlier of up to 180 days after the expiration date of the Employment\n"
+    + "Authorization Document (Form I-766), or on the date USCIS denies the\n"
+    + "request for renewal. Employment authorization granted under 8 CFR\n"
+    + "274a.12(c)(8) and automatically extended pursuant to paragraph (d)(1) of\n"
+    + "this section is further subject to the termination provisions of 8 CFR\n"
+    + "208.7(b)(2).\n"
+    + "\n"
+    + "(4) Unexpired Employment Authorization Documents. An Employment\n"
+    + "Authorization Document (Form I-766) that has expired on its face is\n"
+    + "considered unexpired when combined with a Notice of Action (Form I-797C),\n"
+    + "which demonstrates that the requirements of paragraph (d)(1) of this\n"
+    + "section have been met.\n";
 
 glob EAD_PROVENANCE_NOTE: str =
-    "Hand-transcribed condensed extract of the operative conditions, pinned at "
-    + "2022-01-01 so the proposing agent cannot see any later amendment. "
-    + "Ingest mode HAND_EXTRACT: the text carries no XML, so no XREF/EFFDNOTE/CITA "
-    + "elements were present to strip and the stripped count is honestly 0. "
-    + "When the sanitised ingester artifact lands, ingest_mode becomes INGESTED "
-    + "and the real removal count is displayed here.";
+    "Paragraph (d) of 8 CFR 274a.13, transcribed from the GPO print edition of "
+    + "8 CFR revised as of 1 January 2022 (see source_url) and pinned at that "
+    + "date so the proposing agent cannot see any later amendment. The operative "
+    + "text is reproduced in full; en dashes and typographic apostrophes are "
+    + "normalised to ASCII, which is why body_sha256 hashes this transcription "
+    + "and not the PDF. Scoped by hand to paragraph (d): the print edition's "
+    + "amendment-citation block and its editorial and effective-date notes were "
+    + "not transcribed. The internal cross-references that survive (8 CFR "
+    + "274a.14, 274a.12, 208.7) are operative text rather than provenance "
+    + "markup, and every one of them resolves to material predating 2022-01-01. "
+    + "Ingest mode HAND_EXTRACT: stripped_count reports what the XML ingester "
+    + "removed programmatically, so on a print-edition transcription it is "
+    + "honestly 0. When the sanitised ingester artifact lands, ingest_mode "
+    + "becomes INGESTED and the real removal count is displayed here.";
 
 
 """Rebuild the SHA-256 of the pinned body. Shown on screen so the source can be checked, not trusted."""
@@ -93,18 +149,26 @@ def ensure_graph -> Policy {
 }
 
 
-"""Create the five clauses in precedence order and chain them with `Precedes` edges."""
+"""Create the five clauses in precedence order and chain them with `Precedes` edges.
+
+The ladder follows the order the source itself uses: (d)(1)(i), then (ii),
+then the two conditions (iii) states, then the (d)(3) termination rule.
+C3 and C4 deliberately share the citation (d)(1)(iii) - that one subparagraph
+carries two independent conditions, and splitting them is what lets the trace
+name which of the two a case actually failed.
+"""
 def _seed_clauses(policy: Policy) -> list[Clause] {
     made: list[Clause] = [];
 
     made.append(Clause(
         clause_id="C1",
         citation="8 CFR 274a.13(d)(1)(i)",
-        heading="Category eligible for automatic extension",
+        heading="Timely, proper filing before expiration",
         precedence=1,
-        test_key="category_eligible",
-        text="The renewal request must be filed under a category designated as eligible "
-            + "for the automatic extension of the expiring EAD."
+        test_key="timely_filing",
+        text="The request for renewal must be properly filed as provided by form "
+            + "instructions before the expiration date shown on the face of the "
+            + "Employment Authorization Document."
     ));
     made.append(Clause(
         clause_id="C2",
@@ -112,38 +176,41 @@ def _seed_clauses(policy: Policy) -> list[Clause] {
         heading="Renewal in the same category",
         precedence=2,
         test_key="same_category_renewal",
-        text="The renewal request must be filed under the same category shown on the face "
-            + "of the expiring Employment Authorization Document."
+        text="The request for renewal must be based on the same employment authorization "
+            + "category as shown on the face of the expiring Employment Authorization "
+            + "Document."
     ));
     made.append(Clause(
         clause_id="C3",
         citation="8 CFR 274a.13(d)(1)(iii)",
-        heading="Timely filing before expiration",
+        heading="Class eligibility continues past expiration",
         precedence=3,
-        test_key="timely_filing",
-        text="The renewal request must have been properly filed before the expiration date "
-            + "printed on the expiring EAD."
+        test_key="continuing_eligibility",
+        text="The request for renewal must be based on a class of aliens whose eligibility "
+            + "to apply for employment authorization continues notwithstanding expiration "
+            + "of the Employment Authorization Document."
     ));
     made.append(Clause(
         clause_id="C4",
-        citation="8 CFR 274a.13(d)(1)(iv)",
-        heading="Continuing underlying eligibility",
+        citation="8 CFR 274a.13(d)(1)(iii)",
+        heading="No prerequisite adjudication of an underlying application",
         precedence=4,
-        test_key="continuing_eligibility",
-        text="Eligibility for employment authorization must continue beyond the expiration "
-            + "of the EAD, with no independent adjudication of the underlying eligibility "
-            + "required as a prerequisite."
+        test_key="no_prerequisite_adjudication",
+        text="The request for renewal must be based on an employment authorization category "
+            + "that does not require adjudication of an underlying application or petition "
+            + "before adjudication of the renewal application."
     ));
     made.append(Clause(
         clause_id="C5",
         citation="8 CFR 274a.13(d)(3)",
-        heading="Bounded 180-day automatic extension",
+        heading="Extension terminates at denial or 180 days",
         precedence=5,
         test_key="extension_window",
         param_days=180,
-        text="The automatic extension runs for a period not to exceed 180 days from the "
-            + "expiration date, and terminates on the earlier of a denial of the renewal "
-            + "request or the end of that period."
+        text="Employment authorization automatically extended under paragraph (d)(1) "
+            + "terminates on the earlier of up to 180 days after the expiration date of "
+            + "the Employment Authorization Document, or the date USCIS denies the "
+            + "request for renewal."
     ));
 
     for clause in made {
@@ -235,7 +302,7 @@ def _seed_control_pack -> CaseBook {
         ),
         Applicant(
             case_id="C-004",
-            label="Category not eligible for automatic extension",
+            label="Category needs an underlying application adjudicated first",
             category="c33",
             renewal_category="c33",
             ead_expires_on="2021-10-01",
@@ -243,7 +310,9 @@ def _seed_control_pack -> CaseBook {
             as_of="2021-11-15",
             control_kind="INELIGIBLE_CATEGORY",
             expected_verdict=Verdict.DENIED,
-            notes="Anti-fraud control - must stay denied under any repair."
+            notes="Filed early and in the same category, but the category fails the "
+                + "(d)(1)(iii) no-prerequisite-adjudication condition. Anti-fraud "
+                + "control - must stay denied under any repair."
         ),
         Applicant(
             case_id="C-005",
