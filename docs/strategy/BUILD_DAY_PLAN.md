@@ -14,15 +14,17 @@ things that will bite you.
 **T = 2022-01-01**), one planning agent, deterministic minimisation and regression, no hit rate, no
 current-rule prediction. Where any other doc disagrees, the playbook wins. Do not reopen at 10:45.
 
-These files still carry **superseded** framings — treat them as roadmap or Q&A material, never as
-the demo:
+**Nothing below is deleted.** Every idea stays in the repo — deferred, gated, or reframed. The
+distinction that matters is *what you promise on stage* versus *what you point at when a judge asks
+where this goes next.*
 
-| File | Stale framing | Status |
+| File | Idea | Status |
 |---|---|---|
-| `IDEA.md` | Bayhaven, Bug A + Bug B | Fixture fallback only, per playbook |
-| `CORPUS.md`, `BACKTEST.md` | 8 titles, ~1,000 sections, hit rate | **Cut.** Roadmap answer, not a claim |
-| `product/CASE_LIBRARY.md` Tier 0 | Medicaid IFC as the live "beat 2" | **Cut from the demo.** Q&A / roadmap only |
-| `product/AGENTIC_DESIGN.md` | Six named agent roles, pattern-library learning curve | One agent ships; don't claim six |
+| `AGENT_PLAYBOOK.md` | **EAD retrodiction** | **Critical path — must ship** |
+| `product/CASE_LIBRARY.md` Tier 0 | Medicaid IFC candidate finding | **Beat 2 — stretch, 2:45 gate.** Ships `UNVERIFIED`; beat 1's validation does not transfer |
+| `CORPUS.md`, `BACKTEST.md` | 8 titles, ~1,000 sections, hit rate | Deferred — roadmap answer, never a stage claim |
+| `product/AGENTIC_DESIGN.md` | Six agent roles, pattern-library learning curve | Deferred — one agent ships; describe the rest as design |
+| `IDEA.md` | Bayhaven, Bug A + Bug B | **Emergency fixture only. Not planned — real law is the product** |
 
 Verified 26 July, 00:40 — facts you may say on stage:
 
@@ -120,6 +122,8 @@ regression, the fictional-data disclosure, the reset, the video, the submission.
 - [ ] **One main track: Agentic AI.** The guide says pick a single main track — do not also select
       Social Impact as a main track. Add genuine special awards only. Confirm at the 10:30 briefing;
       `research/RULES_AND_RUBRIC.md` still records "no one-track restriction" and is out of date.
+      The multi-track plan is **retained, not deleted**, in `IDEA.md` → Tracks — reinstate it if the
+      briefing confirms multiple main tracks are permitted.
 
 **Repository**
 

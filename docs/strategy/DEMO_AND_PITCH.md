@@ -1,20 +1,49 @@
 # Demo and Pitch
 
-> **SUPERSEDED LEAD — the binding scope is `AGENT_PLAYBOOK.md` → "Binding build-day scope."**
+> **CURRENT LEAD — real law only. Binding scope: `AGENT_PLAYBOOK.md` → "Binding build-day scope."**
 >
-> The demo is **one** case: the **EAD retrodiction**, `8 CFR 274a.13` at `T = 2022-01-01`, blind,
-> with the 2022 amendment revealed only after the proposal is frozen and hashed. The two-beat
-> "earn belief then spend it" structure below is **cut** — the playbook explicitly rules out a
-> novel-current-rule prediction.
+> **Beat 1 — must ship. The whole point.** The agent reads `8 CFR 274a.13` **as it existed at
+> T = 2022-01-01**, blind. It finds the EAD deadlock, minimises it, has a broad repair rejected, and
+> gets a narrow repair accepted. *Then* the proposal is frozen and hashed and the real amendment is
+> revealed — **the government made the same call.** That is the sentence the demo exists to earn:
+> *"my product reached the conclusion a federal agency reached, without being allowed to see it."*
 >
-> - **ACA family glitch** — not the lead. If ever cited, use **87 FR 61979** (13 Oct 2022, FR doc
->   `2022-22184`). The Federal Register API returns **zero** results for "T.D. 9968", so a judge
->   searching that string finds nothing. Cite the FR number.
-> - **Medicaid IFC** — roadmap and Q&A only, not a demo beat. FR `2026-11094`, effective and comments
->   closing **31 July 2026**, states implement by **1 January 2027**, docket CMS-2026-2047.
+> **Beat 2 — stretch, gated at 2:45. Not cut, not promised.** Same agent, same graph machinery, new
+> source slice: the **Medicaid community-engagement IFC** (FR `2026-11094`, 42 CFR 435). Effective
+> and comments closing **31 July 2026**, states implement by **1 January 2027**, docket
+> **CMS-2026-2047**. No answer key exists — so it ships labelled **`UNVERIFIED — candidate finding`**
+> and you say plainly that beat 1's validation does not transfer to it.
 >
-> The *structure* below — one failure, one rejected patch, one accepted patch, counts updating — is
-> unchanged and still correct. Swap Bayhaven content for the EAD slice, keep the beats.
+> **Close, if beat 2 ships:** *"It's an interim final rule. The comment period closes Friday — five
+> days from now. This output is a comment."*
+> **Close, if it doesn't:** *"One case, checkable end to end. Here's where it goes next."*
+>
+> **Bayhaven is not planned.** Real law is the product. Bayhaven remains a design/reference fixture,
+> not a public-demo or runtime fallback; if the EAD source path fails, use the sanitised EAD fixture
+> and preserve the real-law demonstration.
+>
+> **ACA family glitch** — retained as the alternate anchor if EAD disappoints. Cite **87 FR 61979**
+> (13 Oct 2022, FR doc `2022-22184`); the Federal Register API returns **zero** hits for "T.D. 9968",
+> so a judge searching that string finds nothing.
+>
+> The click path below has been rewritten for EAD. The *structure* — one failure, one rejected patch,
+> one accepted patch, counts updating — is unchanged from the original and still correct; the
+> Bayhaven version is retained collapsed beneath it.
+
+<details><summary>Earlier two-beat framing (ACA glitch → Medicaid) — retained for reference, not
+deleted. Superseded only in which case leads.</summary>
+
+> 1. **Earn belief:** the agent proposes a fix for the ACA family glitch (2022) blind, and it matches
+>    what Treasury actually did (87 FR 61979).
+> 2. **Then spend it:** the same agent, same method, on the Medicaid work reporting interim final
+>    rule — effective 31 July 2026, states implementing by 1 January 2027 — whose coverage losses
+>    have not yet materialised at scale.
+> 3. **Close:** "It's an interim final rule. Comments are open. This output is a comment."
+
+Still viable. The only change is that **EAD leads instead of the ACA glitch**, because the EAD slice
+is the one whose blinded 2022-01-01 snapshot has been verified to still read "180 days".
+
+</details>
 
 > **Model discipline.** Typed local calls run ~21s. Treat the LLM as **one live beat**, not a
 > 20-iteration live loop: run the agent live once, and have the candidate applicant plus both patch
@@ -22,15 +51,39 @@
 > judging — `ollama ps` was empty at 00:40, so a cold first call will stall the demo. If you fall
 > back to cache mid-demo, say so out loud.
 
-One story: **a relief policy is mathematically impossible to satisfy for the people it was written
-for, an agent discovers this without being told, and a narrow repair fixes it without opening a
-fraud door.**
+One story: **a real federal rule was impossible to satisfy for people who had done everything right,
+an agent discovered it without being told and without being allowed to see the fix, and the repair it
+proposed is the one the government actually made.**
 
 Solo presenter. You drive and narrate simultaneously — rehearse the hands, not just the words.
 
 ---
 
-## Rehearsed click path
+## Rehearsed click path — EAD, real law
+
+1. Open the policy graph. On screen: **"8 CFR 274a.13 · snapshot 2022-01-01 · amendment
+   cross-references stripped at ingest."** Say the blinding out loud here, not later — it frames
+   everything that follows.
+2. **Run baseline** — control cases resolve, counts appear. A timely filer with a pending renewal,
+   an untimely filer, an ineligible applicant.
+3. **Run the agent.** One live beat. Narrate while it works: *"It's writing applicants nobody wrote
+   in advance and running them through the rule as it stood in January 2022."*
+4. A **continuity violation** appears: someone filed on time, is still eligible, and loses work
+   authorisation anyway while the renewal sits pending.
+5. Open the trace: the automatic extension is bounded, agency processing outruns it, and nothing in
+   the rule bridges the gap. Point at the verbatim source text beside it.
+6. **Minimise** — the fact set shrinks to the smallest case that still breaks.
+7. **Draft patch** → the broad version ("extend everyone") → **Verify** → **rejected, in red**,
+   naming the control case that now wrongly passes.
+8. Narrow patch → **Verify** → accepted. Counts update deterministically.
+9. **Freeze and hash the proposal. Show the hash.** Only now unlock the Grader.
+10. **Reveal the answer key** — the 2022 Federal Register amendment. *"It could not see this. It
+    reached the same call."* This is the beat the whole demo exists for; pause on it.
+11. *(Beat 2, only if it shipped)* Same machinery, Medicaid IFC, labelled **`UNVERIFIED — candidate
+    finding`**. Say plainly that there is no answer key for this one.
+12. Reset with `R`.
+
+<details><summary>Earlier Bayhaven click path — retained for reference, not deleted.</summary>
 
 1. Open the Bayhaven policy graph. Seven clauses. "Fictional policy · synthetic applicants" on screen.
 2. **Run baseline** — control cases resolve, counts appear.
@@ -44,6 +97,8 @@ Solo presenter. You drive and narrate simultaneously — rehearse the hands, not
    that would slip through.
 8. Narrow patch → **Verify** → accepted. Counts update. The split-couple case now correctly *fails*.
 9. Reset with `R`.
+
+</details>
 
 **Never watch a spinner.** Every model-dependent step has a cached fallback one key away.
 

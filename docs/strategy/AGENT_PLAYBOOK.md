@@ -13,14 +13,31 @@ is tiny and both Claude and Codex will invent plausible-looking syntax with tota
 repair, one accepted narrow repair, and a deterministic regression replay. The 2022 amendment is
 the answer key and is available only after the proposal is frozen and hashed.
 
-This is the build, not a fallback:
+This is the build, not a fallback. **Real law only — the fictional Bayhaven policy is not the
+product and is not planned for the demo.**
 
-- **Do not** ingest multiple titles, scan thousands of sections, claim a hit rate, ship a pattern
-  library/learning curve, or make a novel-current-rule prediction. Those are the roadmap.
-- **Do not** ship Bug B. Bayhaven is a deterministic fixture fallback only if the historical EAD
-  slice cannot be loaded and checked by 11:15; it is never the lead while the EAD slice works.
-- Use one planning agent with walker-backed tools, plus deterministic minimisation and regression.
-  Do not claim a six-role or multi-agent pipeline unless it actually ships.
+**Critical path (must ship):**
+
+- The EAD retrodiction above, end to end.
+- One planning agent with walker-backed tools, plus deterministic minimisation and regression.
+  Do not *claim* a six-role or multi-agent pipeline unless it actually ships.
+
+**Deferred — nothing here is deleted; each is a stretch with a time gate. Never start one if the
+critical path is unfinished.**
+
+| Idea | Gate | Cost if attempted |
+|---|---|---|
+| **Beat 2 — Medicaid IFC candidate finding** (FR 2026-11094, 42 CFR 435) | Start only if Phase 3 is green **by 2:45** | Cheap *only* if it reuses the **identical** node types, evaluator, and invariant checks and merely swaps the source slice. If it needs new clause semantics, it is a second product — stop. |
+| Multi-title / cross-sector scan | Post-hackathon | Roadmap answer in Q&A |
+| Hit rate with a denominator | Post-hackathon | Needs a sample frame you won't have |
+| Pattern library + learning curve | Post-hackathon | Needs many rules to show a slope |
+| Six-role agent pipeline | Post-hackathon | One agent ships; describe the rest as design |
+| Bug B / household paradox | Post-hackathon | Synthetic; superseded by real law |
+| Bayhaven fixture | Reference only — real law is the demo | Retain it as a deterministic design fixture; do not use it as the public demo or runtime fallback |
+
+**Claim discipline is per-beat.** Beat 1 is a *validated retrodiction* — there is a published answer
+key. Beat 2, if it ships, is a **candidate finding with no answer key**, labelled `UNVERIFIED` on
+screen. Never let the credibility of beat 1 silently transfer to beat 2; say the difference out loud.
 
 The public claim is correspondingly narrow: **"On a predeclared 2022 snapshot, Trapdoor proposed a
 candidate repair before it could access the later amendment; here is the deterministic trace and the
@@ -133,11 +150,21 @@ passes; the narrow staged repair fixes the EAD counterexample while the complete
 passing. Only then freeze and hash the proposed repair, reveal the later Federal Register amendment,
 and label the comparison as one retrodiction—not a hit rate.
 
-### Phase 4 — Explicitly cut
+### Phase 4 — Deferred work (2:45 gate). Nothing here is cancelled.
 
-No Bug B, cross-title scan, automatic clause extraction, pattern-library learning curve, additional
-agents, or current-rule prediction. If time remains, rehearse and improve the source/proposal/answer
-key explanation; do not start a second product.
+Check the clock at **2:45**. If Phase 3 is green and the UI is integrating cleanly, you may start
+**exactly one** item from the deferred table in the binding-scope block — in practice that means
+**beat 2, the Medicaid IFC candidate finding**, and only by swapping the source slice into the
+existing evaluator. Same node types, same invariants, same regression walker. The moment it wants new
+clause semantics, abandon it and keep the working single-case demo.
+
+If Phase 3 is **not** green at 2:45, start nothing. Rehearse and improve the
+source → proposal → answer-key explanation instead. A second product half-built is worse than one
+case explained perfectly.
+
+Everything else — cross-title scan, automatic clause extraction, pattern-library learning curve,
+additional agent roles, Bug B — stays deferred and is your roadmap answer in Q&A. Keep the docs; they
+are what you point at when a judge asks "where does this go next?"
 
 ### Phase 5 — UI (Codex, parallel from 11:30; integrate 3:30–4:30)
 
@@ -195,7 +222,7 @@ Paste these alongside the ground truth:
 | `by llm()` won't return typed objects | Fall back to a single string field parsed by a deterministic Jac function. Ugly, works, keeps the loop real. |
 | Tool-calling loop doesn't fire | Replace with an explicit deterministic search over generated fact combinations. You lose byLLM points, keep the demo. Decide by 1:30, not 4:00. |
 | jac-client won't build | Serve a static page from a `walker:pub` returning pre-rendered HTML. Ugly, still Jac, still 40%. |
-| Behind at 2:00 | Do not add a second case. Finish the EAD regression and source/answer-key view. |
+| Behind at 2:00 | Defer the Medicaid companion. Finish the EAD regression and source/answer-key view. |
 | Behind at 3:00 | Cut the minimiser. Show the raw counterexample instead. |
 | Behind at 4:00 | Stop all model integration. Lock the happy path. Fix only crashes and wrong outcomes. |
 | Everything is broken at 5:00 | Record the video of whatever *does* work, submit that, and demo honestly. A working slice beats a broken whole. |

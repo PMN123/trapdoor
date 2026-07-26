@@ -10,11 +10,12 @@ that none of it is theater.
 **The test for every claim below: can you point at something on screen that proves it?** If not, cut
 the claim.
 
-> **Build-day scope override (2026-07-26).** The shipped project claims one historical EAD
-> retrodiction, not the six-role, cross-sector system described as the longer-term design below. Its
-> demonstrable agentic core is one planning agent using graph walkers, followed by deterministic
-> minimisation and regression. Do not present the pattern library, learning curve, multi-agent role
-> handoffs, or hit rate unless they actually ship.
+> **Build-day scope override (2026-07-26).** The shipped project leads with one historical EAD
+> retrodiction and may add one clearly labelled prospective Medicaid companion after that path is
+> stable. The six-role, cross-sector system below is deferred, not deleted. Its demonstrable
+> build-day core is one planning agent using graph walkers, followed by deterministic minimisation
+> and regression. Do not present the pattern library, learning curve, multi-agent role handoffs, or
+> hit rate as shipped capabilities unless they actually ship.
 
 ---
 

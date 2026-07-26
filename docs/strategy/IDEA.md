@@ -191,6 +191,19 @@ Social Impact is **not** a second main-track selection — picking two reads as 
 even be permitted. Add special awards only where the fit is genuine. Confirm the one-track rule at
 the 10:30 briefing; `research/RULES_AND_RUBRIC.md` predates this and still says otherwise.
 
+<details><summary>Superseded multi-track plan — retained, not deleted. Reinstate if the briefing
+confirms multiple main tracks are allowed.</summary>
+
+> Submit to **Agentic AI** ($2,000 — the real target), **Social Impact** ($1,500), and consider
+> **AI for Defense** ($500, Initium — "decision support" is explicitly listed; rules-verification for
+> ROE or clearance eligibility is an honest fit if you can say it without stretching).
+
+If multiple main tracks *are* permitted, Social Impact is the strongest second — the EAD gap cost
+real people their legal work authorisation, which is a Social Impact story told with an Agentic AI
+mechanism.
+
+</details>
+
 Do **not** state "optimize for Best JacHammer" as the goal. It's $500, and chasing it pushes you
 toward language-feature tourism. Deep Jac use falls out of jac-client + walkers + `by llm(tools=)`
 for free, and the criterion that decides the $2,000 is Depth of Agentic Behavior.

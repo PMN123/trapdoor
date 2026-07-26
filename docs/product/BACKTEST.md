@@ -2,11 +2,12 @@
 
 **This is the core idea. Everything else in the repo serves it.**
 
-> **Build-day claim limit (2026-07-26).** Ship one predeclared historical EAD retrodiction:
+> **Build-day claim limit (2026-07-26).** Lead with one predeclared historical EAD retrodiction:
 > `8 CFR 274a.13` at **T = 2022-01-01**. The later amendment is the answer key, accessible only
-> after the proposal is frozen and hashed. Do not claim a sampled denominator, hit rate, hand-grade
-> agreement, cross-sector recurrence, or a live prediction from this one-case prototype. Those are
-> the post-hackathon evaluation plan.
+> after the proposal is frozen and hashed. The current Medicaid community-engagement IFC is an
+> optional prospective companion, explicitly labelled unverified and requiring human review. Do not
+> claim a sampled denominator, hit rate, hand-grade agreement, or cross-sector recurrence from these
+> one or two cases; those remain the post-hackathon evaluation plan.
 
 Trapdoor doesn't just claim to find defects in rules. It proves the claim the way a quant proves a
 trading strategy: **run it on history and check it against what actually happened.**
