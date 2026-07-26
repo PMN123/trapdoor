@@ -6,6 +6,40 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D26. Separate shipped evidence from the research case library
+
+**Trigger.** At the 15:26 P1 handoff the user reiterated that the immediate goal is a project they
+can see and play with, while still wanting ingestion across many laws and cases with real impact if
+time permits.
+
+**Decision.** Finish and browser-gate the one deep, source-backed EAD flow before starting another
+legal domain. Describe the shipped evidence precisely:
+
+- one real historical regulatory episode — `8 CFR 274a.13(d)` as of `2022-01-01`, compared with
+  `87 FR 26614`;
+- seven synthetic applicant controls that exercise the deterministic evaluator and regression;
+- a partial remedy match — one of four dimensions on the current live 240-day draft and two of four
+  on the cached 540-day demo path; and
+- six additional source-researched cases in `docs/product/CASE_LIBRARY.md` that are candidates for
+  later implementation, not laws the current engine has executed.
+
+The existing ingester does not make this a multi-law system. It is a source-specific sanitizer for
+one eCFR section, and the runtime graph is currently seeded from a separately hand-extracted,
+government-source-checked artifact. It does not batch titles, extract executable clauses, generate
+controls, seed the graph, or ingest answer keys.
+
+**Gate.** No bulk-law or second-domain implementation begins until P2 has replaced the Phase 3
+client stubs, all seven controls are selectable, the cached end-to-end path passes in a real
+browser, and the combined branch is committed. If time remains after that gate, choose one second
+curated case and build it end to end; do not turn a folder of downloaded regulations into a claim
+that Trapdoor analysed them.
+
+**Presentation consequence.** Existing fictional-policy and exact-match language in the older
+pitch, judge-Q&A and Devpost drafts is stale. P2 owns those presentation files and must replace it
+with the precise claim above before submission.
+
+---
+
 ### D25. Ship the existing real case before adding a second domain
 
 **Trigger.** After the mounted integration landed, the user said the team was behind, wanted real
