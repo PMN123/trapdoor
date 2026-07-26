@@ -144,7 +144,7 @@ for the answer key.
 | Persistent memory | `Attempt` / `Outcome` / `Finding` nodes on `root` | Every probe persists as an `Attempt` linked to its `Outcome`, so the agent's history accumulates across the demo rather than resetting per call. |
 | The UI | `*.cl.jac` | jac-client. There is no TypeScript in this project. |
 
-**Determinism is a test, not a claim.** `jac test main.jac` runs **41** tests. Among them: one
+**Determinism is a test, not a claim.** `jac test main.jac` runs **47** tests. Among them: one
 evaluates the same applicant twice and asserts an identical verdict, ordered trace, first failing
 clause and reason; one asserts the pinned 2022 source body contains no reference to any later
 amendment, so the blinding boundary is enforced in code rather than by convention; one asserts 47
@@ -185,7 +185,7 @@ bar reflects shipped code rather than planning prose.
 jac install                       # resolves byLLM's litellm into .jac/venv
 jac run main.jac                  # seeds the graph, replays all 7 controls, prints the traces
 jac clean --all --force           # reset the persisted graph (jac run persists it in .jac/)
-jac test main.jac -v              # 41 tests, no live model - byLLM paths use MockLLM
+jac test main.jac -v              # 47 tests, no live model - byLLM paths use MockLLM
 jac run engine/live_probe.jac     # the real by-llm(tools=) loop against the local model
 jac start main.jac --no-client    # API only, on :8000
 ```
@@ -203,7 +203,7 @@ walker and gets a typed trace back, deterministic delta-debugging down to a 1-mi
 counterexample, a model-drafted repair that Jac validates and stages, a regression that rejects the
 overbroad sibling by naming the control it lets through, an append-only freeze, and a gated
 answer-key comparison graded on four dimensions. `jac check` is clean and warning-free on every
-file; `jac test main.jac` is **41/41**; two clean `jac run main.jac` passes are byte-for-byte
+file; `jac test main.jac` is **47/47**; two clean `jac run main.jac` passes are byte-for-byte
 identical.
 
 **Read the answer-key result honestly.** On the local `ollama_chat/qwen3.6` backend the model

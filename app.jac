@@ -16,7 +16,7 @@ Two jobs, both structural:
 client codespace, and three things break at once, all verified on 0.34.6:
 
   - `main.test.jac` is an annex of `main`, so it lowers into the client test
-    harness. `jac test main.jac` then collects nothing, or collects all 41 and
+    harness. `jac test main.jac` then collects nothing, or collects all 47 and
     runs them under Bun with no graph, no `root` and no MockLLM swap.
   - `jac run main.jac` dies with `name 'Verdict' is not defined` - the server
     half of the split module loses the imports the walkers need.
@@ -24,7 +24,7 @@ client codespace, and three things break at once, all verified on 0.34.6:
     variant annex, because both attach to the same logical module.
 
 Keeping the mount in its own module leaves `main.jac` entirely server-side, so
-the deterministic engine, its 41 tests and the byte-identical `jac run main.jac`
+the deterministic engine, its 47 tests and the byte-identical `jac run main.jac`
 demo all keep working exactly as they did before the client existed.
 
 `jac.toml` sets `entry-point = "app.jac"` and `kind = "web-app"` to match. The
