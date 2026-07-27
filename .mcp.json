@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "jac": {
+      "type": "stdio",
+      "command": "jac",
+      "args": [
+        "mcp",
+        "--mode",
+        "full"
+      ],
+      "env": {}
+    }
+  }
+}
