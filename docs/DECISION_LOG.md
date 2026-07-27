@@ -6,6 +6,65 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D28. Replace the four-panel wall with four task tabs
+
+**Trigger.** During the proof-chain polish pass, the user explicitly removed the single-screen
+constraint, rejected the four simultaneous boxes and top snapshot metadata, and supplied the SBB
+design system plus Impeccable as usability and anti-slop references.
+
+**Decision.** Use four content tabs inside one workspace: Policy graph, Controls, Probe, and
+Evidence. The graph is selected by default; stage transitions open the view needed to understand the
+returned result. Keep the six-link provenance chain and compact four-result ribbon above the
+workspace, but move the complete source record into a closed disclosure inside the graph. Normal
+vertical page scroll is allowed. The previous zero-page-scroll and four-visible-panels requirements
+are superseded.
+
+**Design system.** Use a reduced Swiss product language compatible with the requested YC reference:
+white field, black and charcoal type, one orange action accent, square/low-radius flat surfaces,
+strong dividers, and `"Helvetica Neue", Helvetica, Arial, sans-serif` with a compact type scale. No
+gradient, glass, glow, shadow, decorative motion, nested cards, status-chip soup, or copied YC/SBB
+asset is permitted. Tabs have short plain labels, one active state, native buttons, visible focus,
+and linked tab/panel ARIA.
+
+**Comprehension and honesty locks.** A plain reader must be able to tell whether the probe is not run,
+currently awaiting an origin, model-backed, or deterministic. Only a returned `agent_status ==
+"MODEL"` may read as a model-backed probe; cached mode says exactly that no model was called and
+shows zero recorded tool calls. Configured model remains configuration only. All seven controls,
+the selected walker trace, the complete historical title/summary, four-dimension grade, source
+provenance, and sealed receipt remain available from existing data.
+
+**Contract impact.** None. This is a client layout, copy, and styling decision only.
+
+---
+
+### D27. Make the historical proof chain the first-read interface
+
+**Trigger.** After the mounted P2 client passed its functional gates, the user judged the interface
+too cluttered and confusing for a demo and requested a frontend-only polish pass from exact SHA
+`3f98c133535c4d2fa660b41e1eba302deebf7390`.
+
+**Decision.** Preserve the graph, seven synthetic controls, nine-stage state machine, endpoint
+contract, and single-screen constraint, but reorganise the first read around the actual historical
+claim: one real regulatory failure under the 180-day rule, a broad repair rejected by four
+controls, a narrow repair accepted with none, an append-only seal, and DHS's later 540-day response
+as a four-dimension answer key. Add one prominent provenance chain from the configured backend
+through probe/draft origin, Jac walker, regression, freeze, and historical grade. The configured
+backend is never evidence that a model ran.
+
+**Honesty and usability locks.** Cached mode must say that no model was called; the deterministic
+demo draft was used. The revealed answer-key title and summary must expose the real-world human
+impact. The probe's returned walker trace becomes the selected graph trace. A compact outcome
+ribbon remains visible while detailed evidence changes by stage. No invented model activity,
+people, hit rates, exact-fix claim, dependency, endpoint, or contract field is added. The graph
+remains the dominant panel, all seven synthetic cases stay keyboard-selectable, rendered text stays
+at least 14px, and the target viewports retain zero page scroll.
+
+**Design direction.** Redesign-Preserve, variance 4, motion 2, density 7: one cool-neutral dark
+theme, one cyan interaction accent, semantic red/green/amber only, 12px panel and 6px control
+radii, native CSS, and no new dependency.
+
+---
+
 ### D26. Separate shipped evidence from the research case library
 
 **Trigger.** At the 15:26 P1 handoff the user reiterated that the immediate goal is a project they
@@ -517,3 +576,27 @@ someone who cannot debug it by hand, is a liability rather than an asset.
 | 2 | Does a Jac MCP server exist (`jac mcp --help`)? If so, wire into both agents. | Preflight | 10:45 |
 | 3 | Does the 10:30 briefing rubric differ from the Devpost criteria? | Briefing | 10:45 |
 | 4 | Verify the EAD citations (87 FR 26614, FR 2024-28584, FR 2025-19702) against primary sources | User | Before demo |
+
+---
+
+## 2026-07-26 — Live intake workflow
+
+### D10. No finding exists before a user-selected source is analyzed
+
+**Decision.** The product opens on source intake. A user either selects a live eCFR search result or
+uploads a PDF, explicitly starts analysis, sees progress based on completed real chunks, and only
+then reaches candidate findings. The prior prewritten scenario remains available only as a
+secondary verification lab after a matching source has actually been analyzed.
+
+### D11. Live official sources and the configured model are mandatory
+
+**Decision.** Federal rule selection uses the public eCFR API, with the latest available official
+annual CFR XML on GovInfo as a disclosed failover. Uploaded PDFs are parsed locally. Findings come
+from the configured `by llm` model and an ungrounded evidence quote is withheld. No sample source,
+sample finding, silent fallback result, or simulated model success may appear in the primary flow.
+
+### D12. Frontend work proceeds as separate user-visible checkpoints
+
+**Decision.** Implement and validate one capability at a time: intake backend, source-selection
+screen, analysis screen, findings screen, then integrated visual/accessibility testing. No local
+worker is used for this sequence.
