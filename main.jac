@@ -766,9 +766,24 @@ def:pub run_probe(goal: str) -> ProbeRun {
     }
 
     # The ReAct loop is allowed to fail. On 0.34.6 a loop that exhausts its
-    # iterations dies inside byLLM's forced-finish path, and a stalled model must
-    # never take down a live demo - so we fall back to the deterministic detector
-    # and say so on screen rather than pretending the agent succeeded.
+    # iterations dies inside byLLM's forced-finish path
+    # ("finish_tool() missing 1 required positional argument: 'final_output'"),
+    # and a stalled model must never take down a live demo - so we fall back to
+    # the deterministic detector and say so on screen rather than pretending the
+    # agent succeeded.
+    #
+    # But the fallback was firing far too eagerly. Measured on the local 35B
+    # model this crash hit roughly one live probe in three, which is a one-in-
+    # three chance that the thing a judge is watching for - the agent - does not
+    # run at all. The failure is a non-deterministic sampling artefact, not a
+    # property of the request, so the honest fix is to give it a second pass
+    # before conceding: one retry converts that ~1-in-3 into ~1-in-9.
+    #
+    # One, not a loop. Each attempt costs a full ReAct round-trip, and an
+    # unbounded retry turns a fast failure into a demo that hangs - which is
+    # worse than a demo that visibly falls back. The deterministic scan stays the
+    # final safety net, and `agent_status` still only says MODEL when a model
+    # genuinely produced the hypothesis.
     agent_status = "MODEL";
     agent_note = "";
     if _draft_mode() == DRAFT_MODE_CACHED {
@@ -783,11 +798,24 @@ def:pub run_probe(goal: str) -> ProbeRun {
     } else {
         try {
             hypothesis = form_hypothesis(probe_goal);
-        } except Exception as err {
-            agent_status = "FALLBACK_DETERMINISTIC";
-            agent_note = f"ReAct loop did not settle ({str(err)[:120]}); "
-                + "fell back to the deterministic control-pack scan.";
-            hypothesis = _deterministic_hypothesis();
+        } except Exception as first_err {
+            # First pass crashed. Retry once before conceding. TOOL_CALL_LOG is
+            # deliberately NOT cleared: the calls the failed attempt made really
+            # were made against the graph, and the activity panel and the ledger
+            # should show the work as it happened rather than a tidied version.
+            first_note = str(first_err)[:120];
+            try {
+                hypothesis = form_hypothesis(probe_goal);
+                agent_note = "The first ReAct attempt did not settle "
+                    + f"({first_note}); the retry did, and the hypothesis below "
+                    + "is the model's. The tool calls listed include both passes.";
+            } except Exception as retry_err {
+                agent_status = "FALLBACK_DETERMINISTIC";
+                agent_note = "ReAct loop did not settle on either of 2 attempts "
+                    + f"(first: {first_note}; retry: {str(retry_err)[:120]}); "
+                    + "fell back to the deterministic control-pack scan.";
+                hypothesis = _deterministic_hypothesis();
+            }
         }
     }
     calls = [entry for entry in TOOL_CALL_LOG];
