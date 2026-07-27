@@ -2,7 +2,7 @@
 
 `jac test` runs against MockLLM so it never touches a backend. This script is
 the other half: it runs `form_hypothesis` against the real model configured in
-jac.toml (`openai/gpt-4.1` by default, keyed from $OPENAI_API_KEY) and prints
+jac.toml (`claude-sonnet-5` by default, keyed from $ANTHROPIC_API_KEY) and prints
 the tool calls the ReAct loop actually made, in order.
 
     jac run engine/live_probe.jac

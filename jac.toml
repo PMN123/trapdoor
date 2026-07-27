@@ -36,9 +36,9 @@ typescript = "^5.3.3"
 "@types/react-dom" = "^18.2.0"
 
 # byLLM is a capability: this table is what puts litellm in .jac/venv on
-# `jac install`. OpenAI is the default because the demo is judged on the ReAct
+# `jac install`. Claude is the default because the demo is judged on the ReAct
 # loop actually running, and a hosted frontier model settles it far more
-# reliably than the 35B local one. The key comes from $OPENAI_API_KEY in the
+# reliably than the 35B local one. The key comes from $ANTHROPIC_API_KEY in the
 # environment and is never written to a file.
 #
 # The `${LLM_MODEL:-...}` form keeps the offline escape hatch one env var away:
@@ -49,10 +49,16 @@ typescript = "^5.3.3"
 # This default is set in TWO places and both must agree, or the app silently
 # keeps using the other one: here, and the `glob llm` in main.jac.
 [byllm.model]
-default_model = "${LLM_MODEL:-openai/gpt-4.1}"
+default_model = "${LLM_MODEL:-claude-sonnet-5}"
 
+# No `temperature` here on purpose. Claude Opus 5 removed the sampling
+# parameters - `temperature`, `top_p` and `top_k` are rejected with a 400
+# ("invalid_request_error"), which byLLM surfaces as a failed ReAct loop and the
+# probe then reports FALLBACK_DETERMINISTIC. The 0.0 that used to live here was
+# for the local 35B model; the engine does not depend on it, because nothing a
+# model says is ever trusted - `run_probe` re-runs the deterministic walker and
+# believes the trace, not the hypothesis.
 [byllm.call_params]
-temperature = 0.0
 
 [serve]
 base_route_app = "app"

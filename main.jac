@@ -201,11 +201,11 @@ glob FINDING_CASE_ID: str = "C-001";
 # named another. Keep this in step with `default_model` in jac.toml, which is
 # the one copy the Jac side cannot read.
 #
-# OpenAI is the default because the demo hinges on the ReAct loop actually
-# settling. The key is read from $OPENAI_API_KEY by litellm and never appears in
-# this repository. `LLM_MODEL=ollama_chat/qwen3.6 jac start app.jac` is the
+# Claude is the default because the demo hinges on the ReAct loop actually
+# settling. The key is read from $ANTHROPIC_API_KEY by litellm and never appears
+# in this repository. `LLM_MODEL=ollama_chat/qwen3.6 jac start app.jac` is the
 # keyless offline fallback if the wifi dies.
-glob DEFAULT_LLM_MODEL: str = "openai/gpt-4.1";
+glob DEFAULT_LLM_MODEL: str = "claude-sonnet-5";
 
 # ==========================================================================
 # The evaluator.
