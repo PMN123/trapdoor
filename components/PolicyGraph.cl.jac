@@ -41,9 +41,11 @@ def:pub ClauseNode(
 
     return <li className="clause-slot">
         {if showPrecedes {
-            <span key="edge" className="edge-v edge-precedes" aria-label="Precedes edge">
-                Precedes
-            </span>
+            <span
+                key="edge"
+                className="edge-v edge-precedes"
+                aria-label="Precedes edge"
+            ></span>
         }}
         <div className={state_class}>
             <div className="clause-head">
@@ -89,14 +91,26 @@ def:pub PolicyGraph(
 
     return <section className="panel graph-panel" aria-labelledby="policy-graph-title">
         <header className="panel-heading">
-            <h2 id="policy-graph-title">Jac policy graph</h2>
-            {if trace is not None {
-                <span key="v" className={"graph-verdict v-" + str(trace.verdict)}>
-                    {str(trace.verdict)}
-                </span>
-            } else {
-                <span key="nv" className="graph-verdict v-unrun">NOT EVALUATED</span>
-            }}
+            <div className="graph-title">
+                <h2 id="policy-graph-title">Policy graph</h2>
+                <p>
+                    Walker-selected trace for
+                    <strong>{" " + applicant}</strong>
+                </p>
+            </div>
+            <div className="graph-result">
+                {if trace is not None {
+                    <code key="trace" className="selected-trace">
+                        {" > ".join(trace.trace)}
+                    </code>
+                    <span key="v" className={"graph-verdict v-" + str(trace.verdict)}>
+                        {str(trace.verdict)}
+                    </span>
+                } else {
+                    <code key="empty-trace" className="selected-trace">Not walked</code>
+                    <span key="nv" className="graph-verdict v-unrun">NOT EVALUATED</span>
+                }}
+            </div>
         </header>
 
         {if error {
@@ -106,21 +120,22 @@ def:pub PolicyGraph(
         <div className="graph-band">
             <div className="gnode node-policy">
                 <small>Policy</small>
-                <strong>{source.snapshot_date if source is not None else "…"}</strong>
+                <strong>Automatic EAD renewal</strong>
             </div>
             <span className="edge-h" aria-label="Sourced edge">Sourced</span>
             <div className="gnode node-source">
                 <small>Source</small>
                 <strong>{source.citation if source is not None else "…"}</strong>
-                {if source is not None {
-                    <code key="sha">{source.body_sha256[:16]}</code>
-                }}
             </div>
         </div>
 
         <span className="edge-v edge-contains" aria-label="Contains edge">Contains</span>
 
-        <ol className="clause-column">
+        <ol
+            className="clause-column"
+            tabIndex={0}
+            aria-label="Five-clause walker ladder"
+        >
             {for (index, clause) in enumerate(ladder) {
                 <ClauseNode
                     key={clause.clause_id}
@@ -160,5 +175,45 @@ def:pub PolicyGraph(
                 else "Select a control to walk the graph and adjudicate it."
             }
         </p>
+
+        {if source is not None {
+            <details key="source-record" className="source-disclosure">
+                <summary>Source record</summary>
+                <div className="source-record">
+                    <dl className="source-facts">
+                        <div>
+                            <dt>Citation</dt>
+                            <dd>{source.citation}</dd>
+                        </div>
+                        <div>
+                            <dt>Snapshot date</dt>
+                            <dd>{source.snapshot_date}</dd>
+                        </div>
+                        <div>
+                            <dt>Ingest mode</dt>
+                            <dd>{source.ingest_mode}</dd>
+                        </div>
+                        <div>
+                            <dt>Stripped elements</dt>
+                            <dd>
+                                {
+                                    ", ".join(source.stripped_elements)
+                                    if len(source.stripped_elements) > 0
+                                    else "None"
+                                }
+                                {" (" + str(source.stripped_count) + ")"}
+                            </dd>
+                        </div>
+                        <div className="source-hash">
+                            <dt>SHA-256</dt>
+                            <dd><code>{source.body_sha256}</code></dd>
+                        </div>
+                    </dl>
+                    <p className="source-note">{source.provenance_note}</p>
+                    <a href={source.source_url}>Open the pinned government source</a>
+                    <pre className="source-body">{source.body}</pre>
+                </div>
+            </details>
+        }}
     </section>;
 }

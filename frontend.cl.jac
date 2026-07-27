@@ -30,6 +30,7 @@ import from .components.PolicyGraph { PolicyGraph }
 import from .components.AgentActivity { AgentActivity }
 import from .components.ResultsMatrix { ResultsMatrix }
 import from .components.RepairEvidence { RepairEvidence }
+import from .components.StoryRail { StoryRail }
 
 
 glob ENGINE: EngineClient = EngineClient();
@@ -49,6 +50,7 @@ def:pub app -> JsxElement {
     has load_error: str = "";
     has busy: str = "";
     has stage_error: str = "";
+    has active_tab: str = "graph";
 
     has status: EngineStatus | None = None;
     has source: SourceView | None = None;
@@ -128,10 +130,13 @@ def:pub app -> JsxElement {
                     selected_trace = replay[index];
                 }
             }
+            active_tab = "controls";
             return True;
         }
         if next_stage == DemoStage.AGENT_RUNNING {
-            probe = await ENGINE.probe(PROBE_GOAL);
+            probe_run = await ENGINE.probe(PROBE_GOAL);
+            probe = probe_run;
+            active_tab = "probe";
             return True;
         }
         if next_stage == DemoStage.FINDING {
@@ -139,6 +144,11 @@ def:pub app -> JsxElement {
                 stage_error = "No probe to read. Run the probe first.";
                 return False;
             }
+            # The finding stage selects the walker's independently returned
+            # trace. The graph and probe panel now point at the same evidence.
+            selected_case_id = probe.trace.case_id;
+            selected_trace = probe.trace;
+            active_tab = "graph";
             return True;
         }
         if next_stage == DemoStage.MINIMISED {
@@ -152,6 +162,7 @@ def:pub app -> JsxElement {
             audit_before = before;
             finding = found;
             audit_after = after;
+            active_tab = "evidence";
             return True;
         }
         if next_stage == DemoStage.BROAD_REJECTED {
@@ -172,6 +183,7 @@ def:pub app -> JsxElement {
             }
             broad = result;
             audit_after = await ENGINE.audit();
+            active_tab = "evidence";
             return True;
         }
         if next_stage == DemoStage.NARROW_ACCEPTED {
@@ -187,6 +199,7 @@ def:pub app -> JsxElement {
             }
             narrow = result;
             audit_after = await ENGINE.audit();
+            active_tab = "evidence";
             return True;
         }
         if next_stage == DemoStage.FROZEN {
@@ -201,6 +214,7 @@ def:pub app -> JsxElement {
                 stage_error = "freeze_proposal refused to seal. " + view.note;
                 return False;
             }
+            active_tab = "evidence";
             return True;
         }
         if next_stage == DemoStage.ANSWER_REVEALED {
@@ -212,6 +226,7 @@ def:pub app -> JsxElement {
             # A locked key is a real answer, not a failure: the stage advances
             # and the panel renders `lock_reason`.
             answer = await ENGINE.reveal(run.narrow_patch_id);
+            active_tab = "evidence";
             return True;
         }
         return True;
@@ -223,6 +238,11 @@ def:pub app -> JsxElement {
         }
         next_stage = stages[stage_index + 1];
         busy = ENGINE.busy_label(next_stage);
+        if next_stage == DemoStage.AGENT_RUNNING {
+            # Move to the live probe view before awaiting the endpoint so a
+            # real model wait is visible and other RPCs never impersonate it.
+            active_tab = "probe";
+        }
         stage_error = "";
         advanced: bool = False;
         try {
@@ -273,10 +293,27 @@ def:pub app -> JsxElement {
         busy = "";
         stage_error = "";
         load_error = "";
+        active_tab = "graph";
     }
 
     def handle_reset(_event: MouseEvent) {
         reset_demo();
+    }
+
+    def show_graph(_event: MouseEvent) {
+        active_tab = "graph";
+    }
+
+    def show_controls(_event: MouseEvent) {
+        active_tab = "controls";
+    }
+
+    def show_probe(_event: MouseEvent) {
+        active_tab = "probe";
+    }
+
+    def show_evidence(_event: MouseEvent) {
+        active_tab = "evidence";
     }
 
     def handle_key(event: KeyboardEvent) {
@@ -317,14 +354,21 @@ def:pub app -> JsxElement {
         <header className="demo-header">
             <div className="identity-block">
                 <div className="brand-line">
-                    <span className="brand-mark">TRAPDOOR</span>
-                    <span className="blind-chip">SOURCE-BLIND RETRODICTION</span>
-                    <span className="stage-chip">{str(stage).replace("_", " ")}</span>
+                    <span className="brand-lockup">
+                        <span className="brand-symbol" aria-hidden="true">T</span>
+                        <span className="brand-name">Trapdoor</span>
+                    </span>
+                    <span className="stage-label" aria-live="polite">
+                        {str(stage).replace("_", " ")}
+                    </span>
                 </div>
                 <h1>
-                    A USCIS regulation writer testing whether a 180-day rule
-                    harms someone who filed on time.
+                    Can this rule survive its edge cases?
                 </h1>
+                <p className="story-copy">
+                    Seven synthetic applicant controls move through the same policy graph.
+                    A model may propose; Jac walkers verify every verdict, regression, and seal.
+                </p>
             </div>
             <div className="controls" aria-label="Cycle controls">
                 <button className="reset-button" onClick={handle_reset}>
@@ -335,7 +379,7 @@ def:pub app -> JsxElement {
                     onClick={handle_advance}
                     disabled={at_end or busy != ""}
                 >
-                    {"Running " + busy if busy else ENGINE.next_label(stage)}
+                    {"Working" if busy else ENGINE.next_label(stage)}
                 </button>
             </div>
         </header>
@@ -348,34 +392,22 @@ def:pub app -> JsxElement {
             </p>
         }}
 
-        {if source is not None {
-            <section key="banner" className="source-banner" aria-label="Regulation source provenance">
-                <strong className="banner-line">{source.citation}</strong>
-                <span className="banner-snapshot">Snapshot {source.snapshot_date}</span>
-                <span className="banner-strip">
-                    ingest {source.ingest_mode}, stripped {str(source.stripped_count)} of
-                    [{", ".join(source.stripped_elements)}]
-                </span>
-                <code className="banner-hash">body SHA-256 {source.body_sha256}</code>
-                {if source.ingest_mode == "HAND_EXTRACT" {
-                    <p key="note" className="banner-note">{source.provenance_note}</p>
-                }}
-            </section>
-        }}
+        <StoryRail
+            status={status}
+            selectedTrace={selected_trace}
+            probe={probe}
+            staging={staging}
+            broad={broad}
+            narrow={narrow}
+            proposal={proposal}
+            answer={answer}
+            stage={stage}
+            busy={busy}
+        />
 
-        {if status is not None {
-            <section key="engine" className="engine-strip" aria-label="Engine status">
-                <span>{str(status.clause_count)} clauses</span>
-                <span>{str(status.case_count)} controls</span>
-                <span>{str(status.invariant_count)} invariants</span>
-                <span>model {status.llm_backend}</span>
-                <span className="strip-hash">source {status.source_sha256[:16]}</span>
-            </section>
-        }}
-
-        <nav className="stage-track" aria-label="Repair cycle sequence">
+        <ol className="stage-track" aria-label="Repair cycle sequence">
             {for (index, item) in enumerate(stages) {
-                <span
+                <li
                     key={str(item)}
                     aria-current={"step" if index == stage_index else "false"}
                     className={
@@ -387,41 +419,134 @@ def:pub app -> JsxElement {
                     }
                 >
                     <span className="step-number">{str(index + 1)}</span>
-                    {str(item).replace("_", " ")}
-                </span>
+                    <span className="step-label">{str(item).replace("_", " ")}</span>
+                </li>
             }}
-        </nav>
+        </ol>
 
-        <section className="panel-grid">
-            <PolicyGraph
-                ladder={ladder}
-                source={source}
-                selectedCase={selected_case}
-                trace={selected_trace}
-                selecting={selecting}
-                error={select_error}
-            />
-            <AgentActivity probe={probe} stage={stage} busy={busy} />
-            <ResultsMatrix
-                rows={rows}
-                counts={counts}
-                selectedCase={selected_case}
-                selecting={selecting}
-                error={select_error}
-                patched={patched}
-                onSelect={select_case}
-            />
-            <RepairEvidence
-                ladderDays={ENGINE.authoritative_days(ladder)}
-                finding={finding}
-                staging={staging}
-                broad={broad}
-                narrow={narrow}
-                proposal={proposal}
-                answer={answer}
-                auditBefore={audit_before}
-                auditAfter={audit_after}
-            />
+        <div className="sr-only" aria-live="polite">
+            {
+                "Running " + busy
+                if busy
+                else "Current stage " + str(stage).replace("_", " ")
+            }
+        </div>
+
+        <section
+            className="workspace"
+            aria-label="Trapdoor evidence workbench"
+            aria-busy={"true" if busy else "false"}
+        >
+            <div className="workspace-tabs" role="tablist" aria-label="Evidence views">
+                <button
+                    id="tab-graph"
+                    type="button"
+                    role="tab"
+                    aria-selected={"true" if active_tab == "graph" else "false"}
+                    aria-controls="panel-graph"
+                    onClick={show_graph}
+                >
+                    Policy graph
+                </button>
+                <button
+                    id="tab-controls"
+                    type="button"
+                    role="tab"
+                    aria-selected={"true" if active_tab == "controls" else "false"}
+                    aria-controls="panel-controls"
+                    onClick={show_controls}
+                >
+                    Controls <span className="tab-count">{str(len(seeded))}</span>
+                </button>
+                <button
+                    id="tab-probe"
+                    type="button"
+                    role="tab"
+                    aria-selected={"true" if active_tab == "probe" else "false"}
+                    aria-controls="panel-probe"
+                    onClick={show_probe}
+                >
+                    Probe run
+                </button>
+                <button
+                    id="tab-evidence"
+                    type="button"
+                    role="tab"
+                    aria-selected={"true" if active_tab == "evidence" else "false"}
+                    aria-controls="panel-evidence"
+                    onClick={show_evidence}
+                >
+                    Repair evidence
+                </button>
+            </div>
+
+            {if active_tab == "graph" {
+                <div
+                    key="graph"
+                    className="workspace-panel"
+                    id="panel-graph"
+                    role="tabpanel"
+                    aria-labelledby="tab-graph"
+                >
+                    <PolicyGraph
+                        ladder={ladder}
+                        source={source}
+                        selectedCase={selected_case}
+                        trace={selected_trace}
+                        selecting={selecting}
+                        error={select_error}
+                    />
+                </div>
+            } elif active_tab == "controls" {
+                <div
+                    key="controls"
+                    className="workspace-panel"
+                    id="panel-controls"
+                    role="tabpanel"
+                    aria-labelledby="tab-controls"
+                >
+                    <ResultsMatrix
+                        rows={rows}
+                        counts={counts}
+                        selectedCase={selected_case}
+                        selecting={selecting}
+                        error={select_error}
+                        patched={patched}
+                        onSelect={select_case}
+                    />
+                </div>
+            } elif active_tab == "probe" {
+                <div
+                    key="probe"
+                    className="workspace-panel"
+                    id="panel-probe"
+                    role="tabpanel"
+                    aria-labelledby="tab-probe"
+                >
+                    <AgentActivity probe={probe} stage={stage} busy={busy} />
+                </div>
+            } else {
+                <div
+                    key="evidence"
+                    className="workspace-panel"
+                    id="panel-evidence"
+                    role="tabpanel"
+                    aria-labelledby="tab-evidence"
+                >
+                    <RepairEvidence
+                        stage={stage}
+                        ladderDays={ENGINE.authoritative_days(ladder)}
+                        finding={finding}
+                        staging={staging}
+                        broad={broad}
+                        narrow={narrow}
+                        proposal={proposal}
+                        answer={answer}
+                        auditBefore={audit_before}
+                        auditAfter={audit_after}
+                    />
+                </div>
+            }}
         </section>
       </main>
     </div>;
