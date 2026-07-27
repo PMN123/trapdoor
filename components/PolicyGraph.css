@@ -1,55 +1,49 @@
-/* The policy graph is the panel the demo is built around, so it gets the most
-   structure: real node boxes, labelled directed edges, and a clause column that
-   is the only thing in the panel that scrolls.
-
-   Every connector is drawn in native CSS. One `clip-path` polygon makes a rule
-   with an arrowhead on the end, which is the whole reason this panel needs no
-   graph or SVG dependency. */
+/* PolicyGraph — YC-inspired light theme. White cards on gray, bold left borders, orange accents. */
 @scope (.graph-panel) {
 :scope.panel {
   overflow: hidden;
 }
 
 .graph-verdict {
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: var(--fs-verdict);
-  font-weight: 1000;
+  font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 2px 12px;
+  padding: 3px 14px;
 }
 
 .v-ELIGIBLE {
-  background: #0d2018;
-  border: 2px solid #45a87a;
+  background: #F0FDF4;
+  border: 2px solid #86EFAC;
   color: var(--pass);
 }
 
 .v-DENIED {
-  background: #2a1114;
-  border: 3px double #d1626a;
+  background: #FEF2F2;
+  border: 3px double #FCA5A5;
   color: var(--fail);
 }
 
 .v-NEEDS_REVIEW {
-  background: #2c2312;
-  border: 2px dashed #b3902f;
+  background: #FFFBEB;
+  border: 2px dashed #FDE047;
   color: var(--review);
 }
 
 .v-unrun {
-  border: 2px dotted #55636f;
-  color: #93a3b1;
+  border: 2px dotted #D1D5DB;
+  color: #9CA3AF;
   font-size: var(--fs-evidence);
 }
 
 .graph-error {
-  background: #2a1114;
-  border-left: 5px solid #ff6b5e;
-  border-radius: 6px;
-  color: #ffd8d2;
+  background: #FEF2F2;
+  border-left: 4px solid var(--fail);
+  border-radius: 8px;
+  color: #B91C1C;
   font-size: var(--fs-body);
   margin: 0;
-  padding: 7px 11px;
+  padding: 7px 12px;
 }
 
 /* ---------------------------------------------------------------- nodes */
@@ -62,73 +56,71 @@
 }
 
 .gnode {
-  background: #111c26;
-  border: 1px solid #3a4c5c;
-  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-left-width: 3px;
+  border-radius: 8px;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   justify-content: center;
   min-width: 0;
-  padding: 5px 10px;
+  padding: 6px 12px;
 }
 
 .gnode small {
-  color: #7f9aad;
+  color: #9CA3AF;
   font-size: var(--fs-label);
-  font-weight: 900;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .gnode strong {
   font-size: var(--fs-evidence);
-  line-height: 1.15;
+  font-weight: 700;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .gnode code {
-  color: #9fc6da;
+  color: #6B7280;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-label);
   overflow-wrap: anywhere;
 }
 
-/* The nodes the walker actually moves between are tinted so the band reads as
-   a graph rather than as three equal cards. */
 .node-policy {
-  border-color: #4b86a4;
+  border-left-color: #3B82F6;
 }
 
 .node-applicant {
-  background: #12222e;
-  border-color: #5fa8c9;
-  border-width: 2px;
+  background: #EFF6FF;
+  border-left-width: 4px;
 }
 
 .node-applicant strong {
-  color: #bfe9ff;
+  color: #1E40AF;
 }
 
-/* A selection in flight is a dashed edge - the demo-wide "pending" style. */
+/* Selection in flight — dashed edge */
 .node-busy {
   border-style: dashed;
 }
 
 .node-outcome {
-  border-color: #4a6b58;
+  border-left-color: var(--pass);
 }
 
 /* ---------------------------------------------------------------- edges */
 
-/* Shared arrowhead geometry. `.edge-h` points right, `.edge-v` points down;
-   the polygon is a 2px shaft that stops short of a 9px triangle. */
 .edge-h,
 .edge-v {
-  color: #6f8aa0;
+  color: #9CA3AF;
   display: grid;
   font-size: var(--fs-label);
-  font-weight: 900;
+  font-weight: 800;
   justify-items: center;
   letter-spacing: 0.05em;
 }
@@ -156,10 +148,6 @@
   width: 100%;
 }
 
-/* `width: fit-content` is load-bearing. As a block-level grid in the flex column
-   this box stretched to the full panel width, and `justify-items: center` then
-   centred each arrow in the middle of the panel instead of leaving it on the
-   spine under the node it descends from. */
 .edge-v {
   flex: 0 0 auto;
   gap: 2px;
@@ -211,14 +199,13 @@
 }
 
 .clause-node {
-  background: #10161d;
-  border: 1px solid #35424f;
-  border-left-width: 6px;
-  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 11px;
+  padding: 7px 12px;
 }
 
 .clause-head {
@@ -231,56 +218,52 @@
 .clause-id {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-verdict);
-  font-weight: 1000;
+  font-weight: 800;
 }
 
 .clause-heading {
   flex: 1 1 160px;
   font-size: var(--fs-evidence);
   font-weight: 700;
+  line-height: 1.25;
   min-width: 0;
 }
 
 .clause-state {
   font-size: var(--fs-evidence);
-  font-weight: 1000;
-  letter-spacing: 0.07em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
 }
 
 .clause-citation {
-  color: #9fb1bf;
+  color: #6B7280;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-label);
 }
 
 .clause-reason {
-  color: #cfdde7;
+  color: #374151;
   font-size: var(--fs-body);
   line-height: 1.3;
-  margin: 1px 0 0;
+  margin: 2px 0 0;
 }
 
 .clause-param {
-  background: #3a2d10;
-  border: 1px solid #a4802f;
+  background: #FFFBEB;
+  border: 1px solid #FDE047;
   border-radius: 6px;
-  color: #ffd479;
+  color: #92400E;
   font-size: var(--fs-label);
-  font-weight: 900;
-  margin-top: 2px;
-  padding: 1px 8px;
+  font-weight: 800;
+  margin-top: 3px;
+  padding: 2px 10px;
   width: fit-content;
 }
 
-/* Four states, four border styles. The legend is in frontend.css and it is the
-   same everywhere in the demo: solid held, double failed, dashed unknown,
-   dotted never reached. Colour is never the only carrier - the state word sits
-   in the markup beside it. */
+/* State styles — light backgrounds, colored left borders (YC card style) */
 .state-pass {
-  background: #0d2018;
-  border-color: #2f5f49;
-  border-left-color: #45a87a;
-  border-left-style: solid;
+  background: #F0FDF4;
+  border-left-color: var(--pass);
 }
 
 .state-pass .clause-state {
@@ -288,10 +271,8 @@
 }
 
 .state-fail {
-  background: #2a1114;
-  border-color: #8d3b42;
-  border-left-color: #ff6b5e;
-  border-left-style: double;
+  background: #FEF2F2;
+  border-left-color: var(--fail);
 }
 
 .state-fail .clause-state {
@@ -299,75 +280,62 @@
 }
 
 .state-review {
-  background: #2c2312;
-  border-color: #7d6524;
-  border-left-color: #e0b544;
-  border-left-style: dashed;
+  background: #FFFBEB;
+  border-left-color: var(--review);
 }
 
 .state-review .clause-state {
   color: var(--review);
 }
 
-/* Unvisited is deliberately not green: the walker stops at the first failure,
-   so a rung it never reached has not passed anything. */
 .state-unvisited {
-  border-left-color: #3f4c58;
-  border-left-style: dotted;
+  border-left-color: #D1D5DB;
 }
 
 .state-unvisited .clause-state,
 .state-unvisited .clause-heading {
-  color: #93a3b1;
+  color: #9CA3AF;
 }
 
 .first-failing {
-  outline: 2px solid #ff6b5e;
+  outline: 2px solid var(--fail);
   outline-offset: 1px;
 }
 
 .clause-flag {
-  background: #4a1418;
+  background: #FEE2E2;
   border-radius: 6px;
-  color: #ffd8d2;
+  color: #B91C1C;
   font-size: var(--fs-label);
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  margin-top: 2px;
-  padding: 1px 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  margin-top: 3px;
+  padding: 2px 10px;
   width: fit-content;
 }
 
 /* ------------------------------------------------------------ decision */
 
 .graph-decision {
-  background: #1b1013;
-  border-left: 5px solid #ff6b5e;
-  border-radius: 6px;
-  color: #ffd8d2;
+  background: #FEF2F2;
+  border-left: 4px solid var(--fail);
+  border-radius: 8px;
+  color: #B91C1C;
   flex: 0 0 auto;
   font-size: var(--fs-evidence);
   font-weight: 700;
   line-height: 1.3;
   margin: 0;
-  padding: 7px 12px;
+  padding: 8px 14px;
 }
 
-/* No failing clause means the ladder held; the callout stops shouting. */
 .graph-decision.held {
-  background: #0d2018;
-  border-left-color: #45a87a;
-  color: #d6f5e6;
+  background: #F0FDF4;
+  border-left-color: var(--pass);
+  color: #166534;
 }
 
-/* Below ~860px the two node bands, the two edges and the decision line already
-   fill the cell, which left the clause column zero height inside a panel set to
-   `overflow: hidden` - rungs that existed in the DOM and could not be reached
-   by any gesture. The panel becomes its own single scroller instead: nothing is
-   clipped, and the count of scrollers per panel is still exactly one.
-
-   The heading is pinned so the verdict stays on screen while the graph scrolls,
-   which is what the five-second test actually depends on. */
+/* Responsive — short viewport */
 @media (max-height: 860px) {
   :scope.panel {
     overflow: auto;
@@ -379,14 +347,14 @@
   }
 
   .panel-heading {
-    background: #0a1119;
+    background: #FFFFFF;
     position: sticky;
     top: -2px;
     z-index: 2;
   }
 
   .gnode {
-    padding: 3px 8px;
+    padding: 4px 10px;
   }
 
   .edge-h::after {
@@ -402,7 +370,7 @@
   }
 
   .clause-node {
-    padding: 4px 9px;
+    padding: 5px 10px;
   }
 
   .clause-reason {
@@ -410,7 +378,7 @@
   }
 
   .graph-decision {
-    padding: 5px 10px;
+    padding: 6px 12px;
   }
 }
 }

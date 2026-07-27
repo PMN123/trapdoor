@@ -1,14 +1,9 @@
+/* AgentActivity — YC-inspired light theme. White cards, bold status badges, orange accents. */
 @scope (.activity-panel) {
-/* No bottom padding: the confirmation bar pins to `bottom: 0`, which is the
-   padding edge, so any padding here becomes a strip of tool log scrolling past
-   underneath the verdict. It sits flush against the panel border instead. */
 :scope.panel {
   padding-bottom: 0;
 }
 
-/* The attempt id sits beside the heading rather than above it as an eyebrow:
-   it is the one piece of identifying metadata this panel carries, and it
-   persists across the demo, so it reads as a label and not as a section tag. */
 .activity-title {
   align-items: baseline;
   column-gap: 10px;
@@ -18,139 +13,133 @@
 }
 
 .attempt-id {
-  color: #8ba3b4;
+  color: #9CA3AF;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-label);
-  font-weight: 800;
+  font-weight: 600;
 }
 
-/* MODEL / FALLBACK / RUNNING is the verdict on the run, so it takes verdict
-   size and its own border-style. */
+/* Status badges — light bg + colored border + bold text */
 .status-badge {
   border-radius: 999px;
-  font-size: 22px;
-  font-weight: 1000;
-  letter-spacing: 0.06em;
-  padding: 4px 12px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 5px 16px;
   white-space: nowrap;
 }
 
 .status-model {
-  background: #0d2018;
-  border: 1px solid #45a87a;
-  color: #6ee7a8;
+  background: #F0FDF4;
+  border: 2px solid #86EFAC;
+  color: var(--pass);
 }
 
-/* A fallback must never read as an agent success, so it gets the warning
-   palette rather than the neutral one - and the doubled edge the rest of the
-   UI uses for "this did not go the good way". */
 .status-fallback {
-  background: #3a2d10;
-  border: 3px double #d8ab4a;
-  color: #ffc46b;
+  background: #FFFBEB;
+  border: 2px dashed #FDE047;
+  color: var(--review);
 }
 
 .status-waiting {
-  background: #1a232c;
-  border: 1px dashed #5b6c7a;
-  color: #b9c8d4;
+  background: var(--surface-card);
+  border: 1px dashed #D1D5DB;
+  color: var(--ink-dim);
 }
 
 .status-legend {
   align-items: center;
-  color: #a9bccb;
+  color: var(--ink-dim);
   display: flex;
   flex-wrap: wrap;
   font-size: 14px;
   gap: 4px 8px;
 }
 
-/* The legend swatches carry the same edges as the badges they explain, so the
-   shape code is taught on screen rather than assumed. */
 .legend-model,
 .legend-fallback {
   border-radius: 6px;
   font-size: 14px;
-  font-weight: 1000;
-  padding: 1px 6px;
+  font-weight: 800;
+  padding: 2px 8px;
 }
 
 .legend-model {
-  background: #0d2018;
-  border: 1px solid #45a87a;
-  color: #6ee7a8;
+  background: #F0FDF4;
+  border: 1px solid #86EFAC;
+  color: var(--pass);
 }
 
 .legend-fallback {
-  background: #3a2d10;
-  border: 3px double #d8ab4a;
-  color: #ffc46b;
+  background: #FFFBEB;
+  border: 2px dashed #FDE047;
+  color: var(--review);
 }
 
 .goal {
-  border-left: 4px solid #4b86a4;
-  color: #dceaf3;
-  font-size: 18px;
-  line-height: 1.3;
+  border-left: 3px solid #3B82F6;
+  color: #1E3A5F;
+  font-size: var(--fs-evidence);
+  font-weight: 600;
+  line-height: 1.35;
   margin: 0;
-  padding-left: 10px;
+  padding-left: 12px;
 }
 
 .goal.muted {
-  border-left-color: #3f4c58;
-  color: #93a3b1;
+  border-left-color: #D1D5DB;
+  color: #9CA3AF;
 }
 
+/* Tool log items — white cards on gray page */
 .tool-log {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .tool-log li {
-  align-items: center;
-  background: #0f1720;
-  border: 1px solid #33414e;
-  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   display: grid;
   gap: 10px;
   grid-template-columns: auto minmax(0, 1fr);
-  padding: 6px 10px;
+  padding: 7px 12px;
 }
 
 .tool-log li > span {
-  background: #2a3742;
+  background: #F3F4F6;
   border-radius: 50%;
-  color: #cfdde7;
+  color: var(--ink);
   display: grid;
   font-size: 14px;
-  font-weight: 900;
-  height: 24px;
+  font-weight: 800;
+  height: 26px;
   place-items: center;
-  width: 24px;
+  width: 26px;
 }
 
 .tool-log code {
-  color: #9fe0ff;
+  color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 18px;
+  font-size: var(--fs-evidence);
   overflow-wrap: anywhere;
 }
 
 .tool-empty {
-  color: #93a3b1;
-  font-size: 18px;
+  color: #9CA3AF;
+  font-size: var(--fs-evidence);
   grid-template-columns: 1fr !important;
 }
 
-/* An empty tool log after a real run is a finding, not an empty state. */
 .tool-warn {
-  background: #3a2d10 !important;
-  border: 3px double #d8ab4a !important;
-  color: #ffc46b;
+  background: #FFFBEB !important;
+  border: 2px dashed #FDE047 !important;
+  color: #92400E;
 }
 
 .finding-grid {
@@ -160,33 +149,31 @@
 }
 
 .finding-grid small {
-  color: #7f93a3;
-  font-size: 14px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
+  color: #6B7280;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .finding-grid p {
-  color: #e6eef4;
-  font-size: 18px;
-  line-height: 1.28;
+  color: var(--ink);
+  font-size: var(--fs-evidence);
+  font-weight: 600;
+  line-height: 1.3;
   margin: 3px 0 0;
 }
 
-/* This line is the panel's verdict - whether the walker backed the model up. */
+/* Confirmation — bottom pinned verdict */
 .confirmation {
-  border-radius: 6px;
-  font-size: 22px;
-  font-weight: 1000;
+  border-radius: 8px;
+  font-size: var(--fs-verdict);
+  font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 9px 12px;
+  padding: 10px 14px;
   text-align: center;
 }
 
-/* The panel is its own scroller (the tool log has no fixed length), so the
-   verdict pins to the bottom rather than scrolling out from under the log.
-   Only when it is last: a fallback run appends `.fallback-note` after it, and
-   a sticky mid-list child would slide down over that note. */
 .confirmation:last-child {
   bottom: 0;
   position: sticky;
@@ -194,31 +181,31 @@
 }
 
 .confirmed {
-  background: #0d2018;
-  border: 1px solid #45a87a;
-  color: #6ee7a8;
+  background: #F0FDF4;
+  border: 2px solid #86EFAC;
+  color: var(--pass);
 }
 
 .refuted {
-  background: #2a1114;
-  border: 3px double #d0666f;
-  color: #ff9a8b;
+  background: #FEF2F2;
+  border: 2px solid #FCA5A5;
+  color: var(--fail);
 }
 
 .pending {
-  background: #141c24;
-  border: 1px dashed #55646f;
-  color: #a9bccb;
+  background: var(--surface-card);
+  border: 1px dashed #D1D5DB;
+  color: var(--ink-dim);
 }
 
 .fallback-note {
-  background: #241c0c;
-  border-left: 5px solid #c39534;
-  border-radius: 6px;
-  color: #ffd9a0;
-  font-size: 16px;
-  line-height: 1.3;
+  background: #FFFBEB;
+  border-left: 3px solid #FDE047;
+  border-radius: 8px;
+  color: #92400E;
+  font-size: var(--fs-body);
+  line-height: 1.35;
   margin: 0;
-  padding: 8px 12px;
+  padding: 8px 14px;
 }
 }

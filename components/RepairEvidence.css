@@ -1,125 +1,121 @@
-/* This panel is the one that scrolls itself: it is a stack of evidence cards of
-   unpredictable length, with no single list to delegate a scroller to. It
-   therefore sets no `overflow` of its own and adds no inner scroller - the
-   canonical payload wraps rather than scrolling, so the panel never nests two. */
+/* RepairEvidence — YC-inspired light theme. White cards with colored left borders, bold status pills. */
 @scope (.repair-panel) {
 .authoritative-chip {
-  border: 2px solid #a4802f;
-  border-radius: 6px;
-  color: #ffd479;
+  background: #FFFBEB;
+  border: 2px solid #FDE047;
+  border-radius: 999px;
+  color: #92400E;
   font-size: var(--fs-body);
-  font-weight: 900;
-  padding: 1px 10px;
+  font-weight: 800;
+  padding: 3px 14px;
   white-space: nowrap;
 }
 
 .stage-idle,
 .idle-note {
-  color: #93a3b1;
+  color: #9CA3AF;
   font-size: var(--fs-body);
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0;
 }
 
-/* ---------------------------------------------------------------- cards */
+/* --------------------------------------------------------------- cards */
 
 .evidence-card {
-  background: #101a24;
-  border: 1px solid #35424f;
-  border-left-width: 5px;
-  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 5px;
-  padding: 7px 11px;
+  gap: 6px;
+  padding: 8px 14px;
 }
 
 .card-head {
   align-items: center;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   justify-content: space-between;
 }
 
 .card-head strong {
+  color: var(--ink);
   font-size: var(--fs-evidence);
+  font-weight: 700;
 }
 
-/* One status vocabulary for the whole panel, matching the demo legend:
-   solid accepted, double rejected, dashed fallback, dotted not run/locked. */
+/* Status pills — consistent across all panels */
 .card-status {
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: var(--fs-verdict);
-  font-weight: 1000;
-  letter-spacing: 0.05em;
-  padding: 0 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 12px;
   white-space: nowrap;
 }
 
 .card-status.accepted {
-  background: #0d2018;
-  border: 2px solid #45a87a;
+  background: #F0FDF4;
+  border: 2px solid #86EFAC;
   color: var(--pass);
 }
 
 .card-status.rejected {
-  background: #2a1114;
-  border: 3px double #d1626a;
+  background: #FEF2F2;
+  border: 3px double #FCA5A5;
   color: var(--fail);
 }
 
 .card-status.review,
 .card-status.fallback {
-  background: #2c2312;
-  border: 2px dashed #b3902f;
+  background: #FFFBEB;
+  border: 2px dashed #FDE047;
   color: var(--review);
 }
 
 .card-status.not-run,
 .card-status.locked {
-  border: 2px dotted #55636f;
-  color: #93a3b1;
+  border: 2px dotted #D1D5DB;
+  color: #9CA3AF;
   font-size: var(--fs-evidence);
 }
 
+/* Card accent borders — colored left edge per stage */
 .evidence-card.accepted {
-  border-left-color: #45a87a;
-  border-left-style: solid;
+  border-left-color: var(--pass);
 }
 
 .evidence-card.rejected {
-  border-left-color: #ff6b5e;
-  border-left-style: double;
+  border-left-color: var(--fail);
 }
 
 .evidence-card.idle,
 .evidence-card.locked {
-  border-left-color: #3f4c58;
-  border-left-style: dotted;
+  border-left-color: #D1D5DB;
 }
 
 .evidence-card.finding,
 .evidence-card.staging {
-  border-left-color: #5fa8c9;
+  border-left-color: var(--accent);
 }
 
 .evidence-card.revealed {
-  border-left-color: #7fd4ff;
-  border-left-style: solid;
+  border-left-color: #3B82F6;
 }
 
 .card-patch-id {
-  color: #bfe9ff;
+  color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-body);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .card-reject {
-  color: #ffd8d2;
+  color: #B91C1C;
   font-size: var(--fs-body);
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0;
 }
 
@@ -128,7 +124,7 @@
 .datum-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: 4px 24px;
 }
 
 .datum {
@@ -138,13 +134,15 @@
 }
 
 .datum small {
-  color: #7f93a3;
+  color: #6B7280;
   font-size: var(--fs-label);
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .datum span {
+  color: var(--ink);
   font-size: var(--fs-body);
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -153,7 +151,7 @@
 /* -------------------------------------------------------------- finding */
 
 .finding-summary {
-  color: #cfdde7;
+  color: var(--ink);
   font-size: var(--fs-body);
   line-height: 1.35;
   margin: 0;
@@ -168,43 +166,43 @@
   padding: 0;
 }
 
-/* A fact the minimiser could delete and a fact it could not are different
-   kinds of evidence, so they differ by border style as well as by hue. */
 .fact {
-  border-left: 4px solid #3f4c58;
+  background: #FFFFFF;
   border-radius: 6px;
   display: grid;
   gap: 0 8px;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  padding: 2px 8px;
+  padding: 3px 10px;
 }
 
 .fact.kept {
-  background: #0d2018;
-  border-left-color: #45a87a;
-  border-left-style: solid;
+  background: #F0FDF4;
+  border-left: 3px solid var(--pass);
 }
 
 .fact.dropped {
-  border-left-style: dotted;
-  opacity: 0.85;
+  background: var(--surface-card);
+  border-left: 3px solid #D1D5DB;
 }
 
 .fact-key {
+  color: var(--ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-body);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .fact-value {
+  color: var(--ink);
   font-size: var(--fs-body);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .fact-role {
+  color: #6B7280;
   font-size: var(--fs-label);
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.05em;
 }
 
@@ -213,51 +211,50 @@
 }
 
 .fact.dropped .fact-role {
-  color: #93a3b1;
+  color: #9CA3AF;
 }
 
 .fact-why {
-  color: #a9bccb;
+  color: #6B7280;
   font-size: var(--fs-label);
   grid-column: 2 / -1;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .audit-note {
-  color: #a9bccb;
+  color: var(--ink-dim);
   font-size: var(--fs-label);
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0;
 }
 
 /* ------------------------------------------------- drafted versus staged */
 
 .fallback-note {
-  background: #2c2312;
-  border-left: 4px dashed #b3902f;
-  border-radius: 6px;
-  color: #ffe3ab;
+  background: #FFFBEB;
+  border-left: 3px solid #FDE047;
+  border-radius: 8px;
+  color: #92400E;
   font-size: var(--fs-body);
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0;
-  padding: 4px 9px;
+  padding: 6px 12px;
 }
 
-/* Two columns, because they are two objects. A refused draft and the cached
-   candidate that shipped in its place must never read as the same thing. */
 .draft-vs-staged {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .side {
-  border: 1px solid #35424f;
-  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 5px 9px;
+  gap: 4px;
+  padding: 6px 12px;
 }
 
 .side.drafted {
@@ -265,14 +262,15 @@
 }
 
 .side.staged {
-  border-color: #4b86a4;
+  border-color: var(--accent);
 }
 
 .side-head {
-  color: #7f93a3;
+  color: #6B7280;
   font-size: var(--fs-label);
-  font-weight: 900;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .side-body {
@@ -282,20 +280,20 @@
 }
 
 .side-text {
-  color: #cfdde7;
+  color: var(--ink);
   font-size: var(--fs-body);
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0;
 }
 
 .validation-errors {
-  color: #ffd8d2;
+  color: #B91C1C;
   display: flex;
   flex-direction: column;
   font-size: var(--fs-body);
   gap: 2px;
   margin: 0;
-  padding-left: 18px;
+  padding-left: 20px;
 }
 
 /* ----------------------------------------------------------------- seal */
@@ -307,15 +305,13 @@
 }
 
 .seal-label {
-  color: #7f93a3;
+  color: #6B7280;
   font-size: var(--fs-label);
-  font-weight: 800;
+  font-weight: 700;
 }
 
-/* 64 hex characters is the claim, so it is set at verdict size and allowed to
-   wrap rather than being truncated into an unverifiable prefix. */
 .seal-hash {
-  color: #bfe9ff;
+  color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-evidence);
   font-weight: 700;
@@ -324,108 +320,105 @@
 }
 
 .payload summary {
-  color: #9fc6da;
+  color: #1E40AF;
   cursor: pointer;
   font-size: var(--fs-body);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .payload pre {
-  background: #0a1119;
-  border: 1px solid #2c3a47;
-  border-radius: 6px;
-  color: #cfdde7;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: #374151;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-label);
   line-height: 1.35;
   margin: 4px 0 0;
   overflow-wrap: anywhere;
-  padding: 7px 9px;
+  padding: 8px 12px;
   white-space: pre-wrap;
 }
 
 /* ----------------------------------------------------------- answer key */
 
 .lock-reason {
-  background: #171d24;
-  border-left: 4px dotted #7f93a3;
-  border-radius: 6px;
-  color: #cfdde7;
+  background: var(--surface-card);
+  border-left: 3px solid #D1D5DB;
+  border-radius: 8px;
+  color: var(--ink);
   font-size: var(--fs-body);
   line-height: 1.35;
   margin: 0;
-  padding: 5px 10px;
+  padding: 6px 12px;
 }
 
 .key-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-/* The claim label is a contract string. It is rendered verbatim and is never
-   restated, abbreviated, or turned into a rate. */
 .key-claim {
-  color: #bfe9ff;
+  color: var(--ink);
   font-size: var(--fs-verdict);
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.2;
   margin: 0;
 }
 
 .key-comparison {
-  color: #e6f1f8;
+  color: var(--ink);
   font-size: var(--fs-evidence);
-  line-height: 1.3;
+  font-weight: 600;
+  line-height: 1.35;
   margin: 0;
 }
 
-/* Two columns, never one tick: the comparison is graded on four dimensions and
-   reducing it to a single mark would overstate the result. */
 .grade-columns {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
 }
 
 .grade {
-  border: 1px solid #35424f;
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
   border-left-width: 4px;
-  border-radius: 6px;
-  padding: 5px 9px;
+  border-radius: 8px;
+  padding: 6px 12px;
 }
 
 .grade.matched {
-  background: #0d2018;
-  border-left-color: #45a87a;
-  border-left-style: solid;
+  background: #F0FDF4;
+  border-left-color: var(--pass);
 }
 
 .grade.missed {
-  background: #2a1114;
-  border-left-color: #ff6b5e;
-  border-left-style: double;
+  background: #FEF2F2;
+  border-left-color: var(--fail);
 }
 
 .grade ul {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 3px 0 0;
-  padding-left: 17px;
+  margin: 4px 0 0;
+  padding-left: 18px;
 }
 
 .grade li {
+  color: var(--ink);
   font-size: var(--fs-body);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .key-caveat {
-  border-left: 3px solid #5b6c7a;
-  color: #cfdde7;
+  border-left: 3px solid #D1D5DB;
+  color: var(--ink);
   font-size: var(--fs-body);
   line-height: 1.35;
   margin: 0;
-  padding: 2px 0 2px 9px;
+  padding: 3px 0 3px 10px;
 }
 }

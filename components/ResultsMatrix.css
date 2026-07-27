@@ -1,24 +1,21 @@
-/* The panel is the single scroller. The table does not scroll separately,
-   because the selected control's record sits below it and a viewer needs to
-   reach both with one gesture. */
+/* ResultsMatrix — YC-inspired light theme. White table, bold rows, orange selection accent. */
 @scope (.matrix-panel) {
 .matrix-count {
-  border: 2px solid #4b86a4;
-  border-radius: 6px;
-  color: #d3f0ff;
+  border-radius: 999px;
   font-size: var(--fs-verdict);
-  font-weight: 1000;
-  padding: 1px 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 14px;
   white-space: nowrap;
 }
 
-/* Nothing counted yet is dotted, the demo-wide "not run" style. */
 .matrix-count.unknown {
-  border-style: dotted;
-  color: #93a3b1;
+  border: 2px dotted #D1D5DB;
+  color: var(--ink-light);
   font-size: var(--fs-evidence);
 }
 
+/* Override custom properties for dim text */
 .matrix-caption {
   color: var(--ink-dim);
   flex: 0 0 auto;
@@ -26,87 +23,87 @@
   margin: 0;
 }
 
-/* The synthetic-data disclosure is a standing claim about what these records
-   are, so it is body text with a rule beside it, not a dismissible chip. */
 .synthetic-label {
-  border-left: 3px solid #5b6c7a;
-  color: #a9bccb;
+  border-left: 3px solid #D1D5DB;
+  color: var(--ink-dim);
   flex: 0 0 auto;
   font-size: var(--fs-label);
-  line-height: 1.3;
+  font-weight: 600;
+  line-height: 1.35;
   margin: 0;
   padding: 2px 0 2px 9px;
 }
 
 .matrix-error {
-  background: #2a1114;
-  border-left: 5px solid #ff6b5e;
-  border-radius: 6px;
-  color: #ffd8d2;
+  background: #FEF2F2;
+  border-left: 4px solid var(--fail);
+  border-radius: 8px;
+  color: #B91C1C;
   flex: 0 0 auto;
   font-size: var(--fs-body);
   margin: 0;
-  padding: 7px 11px;
+  padding: 7px 12px;
 }
 
-/* ------------------------------------------------- regression under test */
+/* ------------------------------------------------ regression under test */
 
 .patch-summary {
-  background: #101a24;
-  border: 1px solid #3a4c5c;
-  border-radius: 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 5px;
-  padding: 7px 11px;
+  gap: 6px;
+  padding: 8px 14px;
 }
 
 .patch-summary-head {
   align-items: center;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   justify-content: space-between;
 }
 
 .patch-summary-head code {
-  color: #bfe9ff;
+  color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-evidence);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .patch-status {
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: var(--fs-verdict);
-  font-weight: 1000;
-  letter-spacing: 0.05em;
-  padding: 1px 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 14px;
   white-space: nowrap;
 }
 
 .patch-status.accepted {
-  background: #0d2018;
-  border: 2px solid #45a87a;
+  background: #F0FDF4;
+  border: 2px solid #86EFAC;
   color: var(--pass);
 }
 
 .patch-status.rejected {
-  background: #2a1114;
-  border: 3px double #d1626a;
+  background: #FEF2F2;
+  border: 3px double #FCA5A5;
   color: var(--fail);
 }
 
 .patch-summary-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
+  gap: 4px 24px;
 }
 
 .patch-reject {
-  color: #ffd8d2;
+  color: #B91C1C;
   font-size: var(--fs-body);
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0;
 }
 
@@ -118,13 +115,15 @@
 }
 
 .case-field small {
-  color: #7f93a3;
+  color: #6B7280;
   font-size: var(--fs-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .case-field span {
+  color: var(--ink);
   font-size: var(--fs-body);
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -142,18 +141,19 @@ table {
 }
 
 thead th {
-  border-bottom: 2px solid #3a4c5c;
-  color: #7f93a3;
+  border-bottom: 2px solid var(--border-subtle);
+  color: #6B7280;
   font-size: var(--fs-label);
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.06em;
-  padding: 3px 6px;
+  padding: 4px 8px;
   text-align: left;
+  text-transform: uppercase;
 }
 
 tbody td {
-  border-bottom: 1px solid #232f3a;
-  padding: 3px 6px;
+  border-bottom: 1px solid #F3F4F6;
+  padding: 4px 8px;
   vertical-align: top;
 }
 
@@ -162,26 +162,25 @@ tbody td {
   width: 44%;
 }
 
-/* The whole first cell is the control - making it a real button is what makes
-   the row tab-reachable and gives it the demo-wide focus ring for free. */
+/* Row select — YC energy: bold id, clear hover */
 .row-select {
   background: transparent;
   border: 1px solid transparent;
   border-left: 4px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   color: inherit;
   cursor: pointer;
   display: grid;
   gap: 0 8px;
   grid-template-columns: auto minmax(0, 1fr);
-  padding: 4px 8px;
+  padding: 5px 10px;
   text-align: left;
   width: 100%;
 }
 
 .row-select:hover:not(:disabled) {
-  background: #16222d;
-  border-color: #4b86a4;
+  background: #F9FAFB;
+  border-color: var(--border-subtle);
 }
 
 .row-select:disabled {
@@ -189,103 +188,107 @@ tbody td {
 }
 
 .row-id {
+  color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-evidence);
-  font-weight: 1000;
+  font-weight: 800;
 }
 
 .row-label {
+  color: var(--ink);
   font-size: var(--fs-body);
-  line-height: 1.2;
+  font-weight: 600;
+  line-height: 1.25;
   min-width: 0;
 }
 
 .row-kind {
-  color: #8ba3b4;
+  color: #9CA3AF;
   font-size: var(--fs-label);
-  font-weight: 800;
+  font-weight: 700;
   grid-column: 2;
   letter-spacing: 0.04em;
 }
 
 .row-marker {
-  color: #bfe9ff;
+  color: var(--accent);
   font-size: var(--fs-label);
-  font-weight: 900;
+  font-weight: 800;
   grid-column: 2;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 
 .row-busy {
-  color: var(--pending);
+  color: #D97706;
 }
 
-/* Selection is a structural outline plus the word SELECTED, never colour
-   alone: the solid left bar survives greyscale and a projector. */
+/* Selection — bold left accent bar */
 .control-row.selected .row-select {
-  background: #14232f;
-  border-color: #5fa8c9;
-  border-left-color: #7fd4ff;
-  outline: 2px solid #5fa8c9;
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  border-left-color: var(--accent);
+  outline: 2px solid #BFDBFE;
   outline-offset: -2px;
 }
 
-/* A row the patch moved is the one row of seven worth finding. */
+/* Changed row — subtle blue highlight */
 .control-row.changed td {
-  background: #101f2b;
+  background: #EFF6FF;
 }
 
 .control-row.changed .cell-select {
-  border-left: 4px solid #7fd4ff;
+  border-left: 4px solid var(--accent);
 }
 
 .changed-flag {
-  background: #12303f;
-  border: 1px solid #5fa8c9;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
   border-radius: 6px;
-  color: #bfe9ff;
+  color: #1E40AF;
   display: block;
   font-size: var(--fs-label);
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  margin-top: 2px;
-  padding: 0 6px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  margin-top: 3px;
+  padding: 2px 10px;
   width: fit-content;
 }
 
-/* A control that failed its expectation is doubled, matching the demo legend. */
+/* Breach row — red background */
 .control-row.breach td {
-  background: #211013;
+  background: #FEF2F2;
 }
 
 .verdict {
-  border-radius: 6px;
-  display: inline-block;
+  border-radius: 999px;
   font-size: var(--fs-evidence);
-  font-weight: 1000;
-  letter-spacing: 0.03em;
-  padding: 0 7px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 10px;
   white-space: nowrap;
 }
 
 .verdict.eligible {
-  border: 2px solid #45a87a;
+  background: #F0FDF4;
+  border: 2px solid #86EFAC;
   color: var(--pass);
 }
 
 .verdict.denied {
-  border: 3px double #d1626a;
+  background: #FEF2F2;
+  border: 2px solid #FCA5A5;
   color: var(--fail);
 }
 
 .verdict.review {
-  border: 2px dashed #b3902f;
+  background: #FFFBEB;
+  border: 2px dashed #FDE047;
   color: var(--review);
 }
 
 .verdict.unrun {
-  border: 2px dotted #55636f;
-  color: #93a3b1;
+  border: 2px dotted #D1D5DB;
+  color: #9CA3AF;
 }
 
 .cell-trace {
@@ -295,25 +298,26 @@ tbody td {
 }
 
 .first-fail {
+  color: var(--fail);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-evidence);
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .trace-cell {
-  color: #9fc6da;
+  color: #6B7280;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-label);
 }
 
 .row-expectation {
-  color: #8ba3b4;
+  color: #9CA3AF;
   font-size: var(--fs-label);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .row-note {
-  color: #a9bccb;
+  color: #6B7280;
   font-size: var(--fs-label);
   line-height: 1.25;
 }
@@ -321,14 +325,14 @@ tbody td {
 /* -------------------------------------------------- the selected record */
 
 .case-detail {
-  background: #101a24;
-  border: 1px solid #3a4c5c;
-  border-radius: 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 5px;
-  padding: 7px 11px;
+  gap: 6px;
+  padding: 8px 14px;
 }
 
 .case-detail-head {
@@ -339,25 +343,28 @@ tbody td {
 }
 
 .case-detail-id {
+  color: var(--accent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-evidence);
-  font-weight: 1000;
+  font-weight: 800;
 }
 
 .case-detail-label {
+  color: var(--ink);
   font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .case-fields {
   display: grid;
-  gap: 4px 16px;
+  gap: 4px 18px;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 
 .case-notes {
-  color: #cfdde7;
+  color: var(--ink);
   font-size: var(--fs-body);
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0;
 }
 }
