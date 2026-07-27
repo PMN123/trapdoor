@@ -20,6 +20,77 @@ def:pub CaseField(label: str, value: str) -> JsxElement {
 }
 
 
+"""A readable boolean label for the selected applicant disclosure."""
+def bool_label(value: bool) -> str {
+    return "Yes" if value else "No";
+}
+
+
+"""The full selected applicant and the row evidence hidden from the compact table."""
+def:pub SelectedCaseDisclosure(
+    selectedCase: CaseView,
+    selectedRow: MatrixRow,
+) -> JsxElement {
+    return <details
+        className="case-detail selected-case-disclosure"
+        aria-label="Selected applicant evidence"
+    >
+        <summary className="case-detail-summary">
+            <span className="case-detail-id">{selectedCase.case_id}</span>
+            <span className="case-detail-label">{selectedCase.label}</span>
+            <span className="case-detail-action">View applicant and trace details</span>
+        </summary>
+        <div className="selected-case-body">
+            <div className="selected-row-evidence">
+                <CaseField
+                    label="Trace"
+                    value={" > ".join(selectedRow.trace)}
+                />
+                <CaseField
+                    label="Expectation"
+                    value={selectedRow.expectation}
+                />
+                <CaseField
+                    label="Evaluation note"
+                    value={selectedRow.note}
+                />
+            </div>
+            <div className="case-fields">
+                <CaseField label="Control kind" value={selectedCase.control_kind} />
+                <CaseField
+                    label="Expected verdict"
+                    value={str(selectedCase.expected_verdict)}
+                />
+                <CaseField label="Category" value={selectedCase.category} />
+                <CaseField
+                    label="Renewal category"
+                    value={selectedCase.renewal_category}
+                />
+                <CaseField label="EAD expires on" value={selectedCase.ead_expires_on} />
+                <CaseField
+                    label="Renewal filed on"
+                    value={selectedCase.renewal_filed_on}
+                />
+                <CaseField label="Evaluated as of" value={selectedCase.as_of} />
+                <CaseField
+                    label="Renewal pending"
+                    value={bool_label(selectedCase.renewal_pending)}
+                />
+                <CaseField
+                    label="Renewal denied"
+                    value={bool_label(selectedCase.renewal_denied)}
+                />
+                <CaseField
+                    label="Continuing eligibility"
+                    value={selectedCase.continuing_eligibility}
+                />
+            </div>
+            <p className="case-notes">{selectedCase.notes}</p>
+        </div>
+    </details>;
+}
+
+
 """One control, selectable.
 
 The selection affordance is a real `<button>` in the first cell rather than a
@@ -31,7 +102,8 @@ it to everyone else.
 def:pub ControlRow(
     row: MatrixRow,
     selected: bool,
-    busy: bool,
+    locked: bool,
+    evaluating: bool,
     onSelect: Callable[[str], None],
 ) -> JsxElement {
     def handle_select(_event: MouseEvent) {
@@ -55,22 +127,25 @@ def:pub ControlRow(
                 type="button"
                 className="row-select"
                 onClick={handle_select}
-                disabled={busy}
+                disabled={locked}
                 aria-pressed={"true" if selected else "false"}
             >
                 <span className="row-id">{row.case_id}</span>
-                <span className="row-label">{row.label}</span>
-                <span className="row-kind">{row.control_kind}</span>
-                {if selected {
-                    <span key="sel" className="row-marker">SELECTED</span>
-                }}
-                {if busy {
+                <span className="row-copy">
+                    <span className="row-label">{row.label}</span>
+                    <span className="row-kind">{row.control_kind}</span>
+                </span>
+                {if evaluating {
                     <span key="busy" className="row-marker row-busy">EVALUATING</span>
+                } elif selected {
+                    <span key="sel" className="row-marker">SELECTED</span>
                 }}
             </button>
         </td>
-        <td><span className={verdict_class(row.before)}>{row.before}</span></td>
-        <td>
+        <td className="cell-before">
+            <span className={verdict_class(row.before)}>{row.before}</span>
+        </td>
+        <td className="cell-after">
             {if row.evaluated {
                 <span key="after" className={verdict_class(row.after)}>{row.after}</span>
             } else {
@@ -80,19 +155,10 @@ def:pub ControlRow(
                 <span key="chg" className="changed-flag">CHANGED</span>
             }}
         </td>
-        <td className="cell-trace">
+        <td className="cell-first-fail">
             <span className="first-fail">
                 {row.first_failing if row.first_failing else "None"}
             </span>
-            {if len(row.trace) > 0 {
-                <code key="tr" className="trace-cell">{" > ".join(row.trace)}</code>
-            }}
-            {if row.expectation {
-                <small key="exp" className="row-expectation">{row.expectation}</small>
-            }}
-            {if row.note {
-                <small key="note" className="row-note">{row.note}</small>
-            }}
         </td>
     </tr>;
 }
@@ -120,8 +186,26 @@ def:pub ResultsMatrix(
     # Both the rows and the selected record are read off the same `list_cases()`
     # order, so the id never has to be passed alongside the record.
     selected_id: str = selectedCase.case_id if selectedCase is not None else "";
+    selected_row: MatrixRow | None = None;
+    for row in rows {
+        if row.case_id == selected_id {
+            selected_row = row;
+        }
+    }
+    selection_locked: bool = selecting != "";
+    selected_disclosure: JsxElement | None = None;
+    if selectedCase is not None and selected_row is not None {
+        selected_disclosure = <SelectedCaseDisclosure
+            selectedCase={selectedCase}
+            selectedRow={selected_row as MatrixRow}
+        />;
+    }
 
-    return <section className="panel matrix-panel" aria-labelledby="results-matrix-title">
+    return <section
+        className="panel matrix-panel"
+        aria-labelledby="results-matrix-title"
+        aria-busy={"true" if selection_locked else "false"}
+    >
         <header className="panel-heading">
             <h2 id="results-matrix-title">Control pack</h2>
             <span className={"matrix-count" if counts.known else "matrix-count unknown"}>
@@ -131,41 +215,42 @@ def:pub ResultsMatrix(
 
         <p className="matrix-caption">{counts.caption}</p>
         <p className="synthetic-label">
-            Source-backed synthetic control cases. Constructed from the pinned
-            regulation to pin its behaviour. Not real people and not real filings.
+            Seven rule-derived synthetic applicant controls. Not real people,
+            filings, or legal cases.
         </p>
 
         {if patched is not None {
-            <div key="patch" className="patch-summary" aria-label="Regression under test">
+            <div
+                key="patch"
+                className="patch-summary patch-context"
+                aria-label="Regression under test"
+            >
                 <div className="patch-summary-head">
-                    <code>{patched.patch_id}</code>
+                    <code className="patch-context-id">{patched.patch_id}</code>
                     <span
                         className={
-                            "patch-status accepted"
+                            "patch-status patch-context-status accepted"
                             if patched.accepted
-                            else "patch-status rejected"
+                            else "patch-status patch-context-status rejected"
                         }
                     >
                         {str(patched.status)}
                     </span>
                 </div>
-                <div className="patch-summary-facts">
+                <div className="patch-summary-facts patch-context-facts">
                     <CaseField
-                        label="Authoritative clause value"
+                        label="Authoritative value"
                         value={str(patched.authoritative_param_days) + " days"}
                     />
                     <CaseField
-                        label="Controls that broke"
+                        label="Failures"
                         value={str(patched.failure_count)}
                     />
                     <CaseField
-                        label="First escaped control"
+                        label="First escape"
                         value={patched.first_escaped_control}
                     />
                 </div>
-                {if patched.rejected_because {
-                    <p key="why" className="patch-reject">{patched.rejected_because}</p>
-                }}
             </div>
         }}
 
@@ -173,8 +258,13 @@ def:pub ResultsMatrix(
             <p key="err" className="matrix-error" role="alert">{error}</p>
         }}
 
-        <div className="table-wrap">
-            <table>
+        <div
+            className="table-wrap"
+            tabIndex={0}
+            aria-label="Seven rule-derived synthetic applicant controls"
+            aria-busy={"true" if selection_locked else "false"}
+        >
+            <table className="control-table">
                 <thead>
                     <tr>
                         <th scope="col">Control</th>
@@ -189,34 +279,15 @@ def:pub ResultsMatrix(
                             key={row.case_id}
                             row={row}
                             selected={row.case_id == selected_id}
-                            busy={selecting == row.case_id}
+                            locked={selection_locked}
+                            evaluating={selecting == row.case_id}
                             onSelect={onSelect}
                         />
                     }}
                 </tbody>
             </table>
-        </div>
 
-        {if selectedCase is not None {
-            <div key="detail" className="case-detail" aria-label="Selected control record">
-                <div className="case-detail-head">
-                    <span className="case-detail-id">{selectedCase.case_id}</span>
-                    <span className="case-detail-label">{selectedCase.label}</span>
-                </div>
-                <div className="case-fields">
-                    <CaseField label="Control kind" value={selectedCase.control_kind} />
-                    <CaseField label="Category" value={selectedCase.category} />
-                    <CaseField label="Renewal category" value={selectedCase.renewal_category} />
-                    <CaseField label="EAD expires on" value={selectedCase.ead_expires_on} />
-                    <CaseField label="Renewal filed on" value={selectedCase.renewal_filed_on} />
-                    <CaseField label="Evaluated as of" value={selectedCase.as_of} />
-                    <CaseField
-                        label="Continuing eligibility"
-                        value={selectedCase.continuing_eligibility}
-                    />
-                </div>
-                <p className="case-notes">{selectedCase.notes}</p>
-            </div>
-        }}
+            {selected_disclosure}
+        </div>
     </section>;
 }

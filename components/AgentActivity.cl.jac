@@ -14,94 +14,121 @@ def:pub AgentActivity(
     stage: DemoStage,
     busy: str,
 ) -> JsxElement {
-    running: bool = busy != "";
+    # Only run_probe is probe activity. Baseline, minimisation, regression,
+    # freeze, and reveal must never make this panel look like a model is active.
+    running: bool = busy == "run_probe";
     reveal_finding: bool = probe is not None and stage != DemoStage.AGENT_RUNNING;
+    execution_label: str = "Not run";
+    execution_detail: str = (
+        "Advance to run the probe. Its returned record will identify the origin."
+    );
+    if running {
+        execution_label = "Origin pending";
+        execution_detail = (
+            "The probe request is running. No model claim is made until it returns."
+        );
+    } elif probe is not None and probe.agent_status == "MODEL" {
+        execution_label = "Model-backed probe";
+        execution_detail = (
+            "The returned probe record reports a model run and lists its tool calls."
+        );
+    } elif probe is not None {
+        execution_label = "Deterministic probe";
+        execution_detail = (
+            "No model was called; deterministic demo draft used."
+        );
+    }
 
-    return <section className="panel activity-panel" aria-labelledby="agent-activity-title">
+    return <section
+        className="panel activity-panel"
+        aria-labelledby="agent-activity-title"
+        aria-busy={"true" if running else "false"}
+    >
         <header className="panel-heading">
             <div className="activity-title">
-                <h2 id="agent-activity-title">Agent activity</h2>
+                <h2 id="agent-activity-title">Probe run</h2>
                 {if probe is not None {
                     <span key="att" className="attempt-id">Attempt {probe.attempt_id}</span>
                 }}
             </div>
-            {if probe is not None {
-                <span
-                    key="badge"
-                    className={
-                        "status-badge status-model"
-                        if probe.agent_status == "MODEL"
-                        else "status-badge status-fallback"
-                    }
-                >
-                    {probe.agent_status}
-                </span>
-            } else {
-                <span key="idle" className="status-badge status-waiting">
-                    {"RUNNING" if running else "NOT RUN"}
-                </span>
-            }}
+            <span
+                className={
+                    "status-badge status-model"
+                    if probe is not None and probe.agent_status == "MODEL"
+                    else "status-badge status-fallback"
+                    if probe is not None
+                    else "status-badge status-waiting"
+                }
+            >
+                {execution_label}
+            </span>
         </header>
 
-        <div className="status-legend" aria-label="Agent status legend">
-            <span className="legend-model">MODEL</span>
-            <span>the LLM completed the tool loop</span>
-            <span className="legend-fallback">FALLBACK</span>
-            <span>walker-only evidence</span>
+        <p className="execution-detail">{execution_detail}</p>
+
+        <div className="probe-goal">
+            <h3>Question sent to the probe</h3>
+            <p className={"goal" if probe is not None else "goal muted"}>
+                {probe.goal if probe is not None else "Not sent yet."}
+            </p>
         </div>
 
-        {if probe is not None {
-            <p key="goal" className="goal">{probe.goal}</p>
-        } else {
-            <p key="goal-idle" className="goal muted">
-                The probe has not run. No hypothesis, no tool calls, no verdict.
-            </p>
-        }}
-
-        <ol className="tool-log">
-            {if probe is None {
-                <li key="idle" className="tool-empty">
-                    {"Calling walker tools…" if running else "Probe has not started."}
-                </li>
-            } elif len(probe.tool_calls) == 0 {
-                <li key="none" className="tool-empty tool-warn">
-                    No tool calls recorded — the model loop never reached a tool.
-                </li>
-            } else {
-                for (index, tool_call) in enumerate(probe.tool_calls) {
-                    <li key={str(index) + tool_call}>
-                        <span>{str(index + 1)}</span>
-                        <code>{tool_call}</code>
+        <div className="tool-record">
+            <h3>
+                Recorded tool calls
+                {if probe is not None {
+                    <span key="count">{str(len(probe.tool_calls))}</span>
+                }}
+            </h3>
+            <ol className="tool-log">
+                {if probe is None {
+                    <li key="idle" className="tool-empty">
+                        {
+                            "Waiting for the returned probe record."
+                            if running
+                            else "No probe record yet."
+                        }
                     </li>
-                }
-            }}
-        </ol>
+                } elif len(probe.tool_calls) == 0 {
+                    <li key="none" className="tool-empty">
+                        No tool calls were recorded.
+                    </li>
+                } else {
+                    for (index, tool_call) in enumerate(probe.tool_calls) {
+                        <li key={str(index) + tool_call}>
+                            <span>{str(index + 1)}</span>
+                            <code>{tool_call}</code>
+                        </li>
+                    }
+                }}
+            </ol>
+        </div>
 
         <div className="finding-grid">
             <div>
-                <small>
+                <h3>
                     {
-                        "HYPOTHESIS " + probe.hypothesis.defect_pattern
+                        "Hypothesis: " + probe.hypothesis.defect_pattern
                         if probe is not None and reveal_finding
-                        else "HYPOTHESIS"
+                        else "Hypothesis"
                     }
-                </small>
+                </h3>
                 <p>
                     {
                         probe.hypothesis.statement
                         if probe is not None and reveal_finding
-                        else "Pending tool evidence…"
+                        else "Pending tool evidence."
                     }
                 </p>
             </div>
             <div>
-                <small>WALKER RE-RAN</small>
+                <h3>Independent walker result</h3>
                 <p>
                     {
                         probe.trace.case_id + " " + str(probe.trace.verdict)
                             + " at " + probe.trace.first_failing_clause
                         if probe is not None and reveal_finding
-                        else "Pending selection…"
+                        else "Pending selection."
                     }
                 </p>
             </div>
@@ -117,11 +144,11 @@ def:pub AgentActivity(
             }
         >
             {
-                "WALKER CONFIRMED at " + probe.hypothesis.clause_id
+                "Walker confirmed the hypothesis at " + probe.hypothesis.clause_id
                 if probe is not None and reveal_finding and probe.confirmed
-                else "WALKER DID NOT CONFIRM THE HYPOTHESIS"
+                else "Walker did not confirm the hypothesis"
                 if probe is not None and reveal_finding
-                else "AWAITING WALKER CONFIRMATION"
+                else "Walker confirmation pending"
             }
         </div>
 
