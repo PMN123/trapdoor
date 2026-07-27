@@ -2,13 +2,19 @@
 name = "trapdoor"
 version = "0.1.0"
 description = "Trapdoor - a blinded retrodiction of 8 CFR 274a.13 as it stood on 2022-01-01"
-entry-point = "main.jac"
+entry-point = "app.jac"
 jac-version = "==0.34.6"
 
-# `kind` is deliberately unset until P2's client mount lands in main.jac.
-# With no client codespace the kind is inferred (service), which keeps
-# `jac run main.jac` a plain script run instead of starting a server.
-# Flip to kind = "web-app" at UI integration.
+# Set at UI integration, in the same commit as the client mount.
+#
+# `entry-point` moved from main.jac to app.jac at the same time, and the two go
+# together. The client entry has to export `app` from the entry module - the
+# generated `_entry.js` does `import { app } from "./<entry>.js"` - but JSX in
+# `main.jac` gives that module a client codespace, which breaks `jac run
+# main.jac` and stops `jac test main.jac` from seeing its own test annex. So
+# `app.jac` is the full-stack entry and `main.jac` stays a pure server module.
+# `jac run main.jac` is still the deterministic engine demo.
+kind = "web-app"
 
 [dependencies]
 
@@ -30,12 +36,20 @@ typescript = "^5.3.3"
 "@types/react-dom" = "^18.2.0"
 
 # byLLM is a capability: this table is what puts litellm in .jac/venv on
-# `jac install`. Local Qwen is the default so the build and the demo cost
-# nothing and survive a dead conference wifi; `LLM_MODEL=... jac start`
-# swaps in a cloud model with no code change.
-# `ollama_chat/` (not `ollama/`) is required for typed output + tool calling.
+# `jac install`. OpenAI is the default because the demo is judged on the ReAct
+# loop actually running, and a hosted frontier model settles it far more
+# reliably than the 35B local one. The key comes from $OPENAI_API_KEY in the
+# environment and is never written to a file.
+#
+# The `${LLM_MODEL:-...}` form keeps the offline escape hatch one env var away:
+# `LLM_MODEL=ollama_chat/qwen3.6 jac start app.jac` runs the whole demo free and
+# keyless if the conference wifi dies. Note `ollama_chat/` and not `ollama/` -
+# the plain prefix breaks typed output and tool calling.
+#
+# This default is set in TWO places and both must agree, or the app silently
+# keeps using the other one: here, and the `glob llm` in main.jac.
 [byllm.model]
-default_model = "${LLM_MODEL:-ollama_chat/qwen3.6}"
+default_model = "${LLM_MODEL:-openai/gpt-4.1}"
 
 [byllm.call_params]
 temperature = 0.0
@@ -43,7 +57,23 @@ temperature = 0.0
 [serve]
 base_route_app = "app"
 
+# The served page's head config: it names the tab "Trapdoor" rather than the
+# toolchain default "Jac App (Dev)", and supplies an inline SVG favicon so the
+# browser console stays clean during the demo instead of logging a /favicon.ico
+# 404.
+#
+# Every value here MUST be free of literal spaces. 0.34.6 emits these into
+# index.html as *unquoted* HTML attributes, so an HTML5 parser terminates the
+# value at the first space and reads the rest as junk attributes - which is what
+# silently broke the icon href on the first attempt. Spaces inside the SVG are
+# percent-encoded as %20 and survive, because the browser decodes the data URI
+# after it has finished parsing the attribute. `description` is omitted for the
+# same reason: it cannot be expressed without spaces, so it would ship mangled.
 [client]
+[client.app_meta_data]
+title = "Trapdoor"
+theme_color = "#0b0f14"
+icon = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='6'%20fill='%230b0f14'/%3E%3Cpath%20d='M8%2011h16M16%2011v13M11%2024h10'%20stroke='%2358d6a8'%20stroke-width='2.5'%20stroke-linecap='round'/%3E%3C/svg%3E"
 
 [test]
 verbose = true

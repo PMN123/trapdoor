@@ -6,7 +6,12 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
-### D20. Hold Phase 4: deterministic Phase 3 passes, but the integrity and client gates do not
+### D27. Hold Phase 4: deterministic Phase 3 passes, but the integrity and client gates do not
+
+**Merge note.** Recorded on `main` as D20; the integration branch had independently issued D20-D26,
+so this entry keeps its text verbatim under a free number. Its cross-reference to BUILD_LOG R007 now
+points at R018, which is where that receipt landed after the same collision. Renumbered during the
+merge of `codex/p1-p2-integration` into `main`.
 
 **Evidence.** P1's deterministic path passes 28 tests and repeats the expected minimisation,
 broad-reject, narrow-accept, freeze, and reveal sequence. P2's ingester passes 5 tests, and the
@@ -31,6 +36,186 @@ preloaded answer material, lands a production client mount with P1, and proves t
 call the result a partial mechanism/parameter match, not “the agency made the same repair.”
 
 Full findings, commands, and both verbatim follow-up prompts: `docs/BUILD_LOG_2026-07-26.md` R007.
+
+---
+
+### D26. Separate shipped evidence from the research case library
+
+**Trigger.** At the 15:26 P1 handoff the user reiterated that the immediate goal is a project they
+can see and play with, while still wanting ingestion across many laws and cases with real impact if
+time permits.
+
+**Decision.** Finish and browser-gate the one deep, source-backed EAD flow before starting another
+legal domain. Describe the shipped evidence precisely:
+
+- one real historical regulatory episode — `8 CFR 274a.13(d)` as of `2022-01-01`, compared with
+  `87 FR 26614`;
+- seven synthetic applicant controls that exercise the deterministic evaluator and regression;
+- a partial remedy match — one of four dimensions on the current live 240-day draft and two of four
+  on the cached 540-day demo path; and
+- six additional source-researched cases in `docs/product/CASE_LIBRARY.md` that are candidates for
+  later implementation, not laws the current engine has executed.
+
+The existing ingester does not make this a multi-law system. It is a source-specific sanitizer for
+one eCFR section, and the runtime graph is currently seeded from a separately hand-extracted,
+government-source-checked artifact. It does not batch titles, extract executable clauses, generate
+controls, seed the graph, or ingest answer keys.
+
+**Gate.** No bulk-law or second-domain implementation begins until P2 has replaced the Phase 3
+client stubs, all seven controls are selectable, the cached end-to-end path passes in a real
+browser, and the combined branch is committed. If time remains after that gate, choose one second
+curated case and build it end to end; do not turn a folder of downloaded regulations into a claim
+that Trapdoor analysed them.
+
+**Presentation consequence.** Existing fictional-policy and exact-match language in the older
+pitch, judge-Q&A and Devpost drafts is stale. P2 owns those presentation files and must replace it
+with the precise claim above before submission.
+
+---
+
+### D25. Ship the existing real case before adding a second domain
+
+**Trigger.** After the mounted integration landed, the user said the team was behind, wanted real
+cases working in the website, disliked the current UI, and asked for two independent prompts for P1
+and P2. The user also asked whether P2 should create a temporary mount and whether the client should
+force the slow live model path.
+
+**Decision.** Do not add Medicaid, SNAP, or another policy domain now. The engine already evaluates
+seven server-backed scenarios against the source-cited 2022 EAD regulation. The fastest credible
+feature is to expose those existing cases honestly: make each case selectable, show its facts and
+walker trace, complete the live Phase 3 RPC sequence, and render the existing Jac graph semantics
+as the primary visual.
+
+**Parallel split.** P1 adds an opt-in, explicitly disclosed deterministic demo mode that selects the
+cached draft without waiting for an LLM call; the default live-model behavior remains unchanged.
+P2 works only in client Jac and CSS, consumes both MODEL and FALLBACK_CACHED results, and completes
+the interactive case/graph UI against the existing contract. No endpoint or wire-shape change is
+needed, so the branches can proceed independently.
+
+**Verification choices.** P2 uses the real mount in `app.jac`; no temporary mount or preview entry
+is permitted. Production and `--dev` must both build after the P2-owned server-type import fix.
+The deterministic fallback path is the first browser gate. A live local-model run is optional after
+the reliable nine-stage path passes and must use the exact tag installed on that machine.
+
+**Corrected handoff.** D23's `c124f7f` was only a temporary safe base. It is superseded by mounted
+integration SHA `2f13bfe33188c5e03f7db4904738dcb6ce38b189`; the mount commit itself is `f9e6d8d`.
+
+---
+
+### D24. JacHammer is a bounded deployment mirror
+
+**Trigger.** The user confirmed sponsor Pro access for JacHammer and asked to include it in the
+hosting plan. The earlier track notes left the platform path unresolved because the rubric and
+track-page wording conflict.
+
+**Decision.** After the mounted integration, tests, real-browser flow, and visual gate pass, deploy
+the exact tested pushed SHA through `jachammer.ai`. This is a deployment mirror, not a feature:
+add no endpoint, dependency, platform adapter, or contract change. Redeem the sponsor code only in
+the user's account and keep it out of Git and logs.
+
+**Kill rule.** Cap the attempt at 20 minutes and one redeploy. The hosted run must preserve visible
+model/fallback disclosure, the full nine-stage path, and three dirty-state resets. If it does not,
+record the demo locally with `jac start app.jac` and do not claim tool usage.
+
+Full gate: `docs/strategy/JACHAMMER_DEPLOYMENT_PLAN.md`. Build receipt: R012 in
+`docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
+### D23. Prefer a working demo over internal completeness
+
+**Trigger.** With P2's pre-integration CSS complete and P1's mounted integration still in progress,
+the user asked to unblock the teammate and prioritise a working hackathon demo over internal
+accuracy or completeness.
+
+**Decision.** Use the latest pushed ancestry-safe baseline to start independent P2-owned work while
+P1 finishes the mounted integration. Cut or simplify internals when that produces a more reliable
+end-to-end demo in the remaining hours. Do not relax truthful labels, source provenance, visible
+fallback disclosure, or the rule that Jac—not the LLM or the cinematic layer—determines the
+displayed result.
+
+**Handoff boundary.** `c124f7f255560196b2e1e942303e553d63888865` is the safe base SHA and already
+contains `9f487e0`. It is not the final mounted-integration SHA; P1's newer `main.jac`,
+`engine/answer_key.jac`, and `jac.toml` changes remain uncommitted. P2 may branch from the safe base
+and cherry-pick `34a1fd7` and `b613730`, but live-browser acceptance still waits for the next
+committed mounted integration SHA.
+
+---
+
+### D22. Koyal is a gated cinematic regression, not a proof engine
+
+**Trigger.** Organizers announced a Koyal creative-use subtrack with three free Pro minutes and
+asked for integrations or workflows beyond a pretty video. The user asked whether Koyal could be
+integrated into Trapdoor and requested a plan.
+
+**Decision.** Plan a three-branch cinematic regression: the same fictional composite and facts
+under the baseline rule, the broad repair Jac rejects after `C-003` escapes, and the narrow repair
+Jac accepts with only `C-001` changed. Koyal supplies the cinematic scenes; Trapdoor overlays every
+case id, date, clause, verdict, patch status, hash, and historical grade from the live server.
+Persistent copy says that Koyal visualizes and Jac verifies.
+
+**Integration boundary.** No supported public Koyal API or SDK was found in official materials, so
+the hackathon path is a manual script/shot-list handoff plus a downloaded local export. Do not call
+undocumented web-app endpoints, store Koyal credentials, add a server endpoint, or change the
+frozen contract. A supported API is a future upgrade unless Koyal confirms one directly.
+
+**Gate.** Prepare the prompt pack now, but start no implementation or credit spend until R009's
+mounted Phase 3, reset-race, browser, and visual gates pass. If that has not happened by 15:30,
+cancel the in-app hook and use any pre-rendered excerpt only in the submission/sponsor presentation.
+The hard feature freeze remains 16:30.
+
+Full plan: `docs/strategy/KOYAL_INTEGRATION_PLAN.md`. Build receipt: R010 in
+`docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
+### D21. Phase 3 and the first client pass remain blocked at the integrity gate
+
+**Trigger.** P1 and P2 each reported their assigned work complete and asked for independent
+acceptance review and their next prompts.
+
+**Decision.** Do not advance either owner to Phase 4 or a stretch feature. P1's deterministic
+engine flow is strong and repeatable, but the answer key carries the wrong filing-window year,
+dynamic 240-day grading contradicts static prose, and the freeze omits a field later used to grade
+the reveal. P2's ingester and four-panel shell pass, but its Phase 3 client path is still a set of
+shadow types, placeholders, a hard-coded 540-day proposal, and a browser-side substitute for the
+server freeze. The merged server passes 39 tests, while the web client has no exported `app` and
+cannot build or mount.
+
+**Sequence.** P1 first corrects legal ground truth, grading prose, seal coverage, and durable draft
+provenance, then creates the P1-owned mounted integration base. P2 starts only from that exact
+integration SHA and replaces every placeholder with the live Phase 3 contract. Neither owner edits
+the other's files. Phase 4 remains closed until the integrated build, real browser flow, visual
+preflight, and reset-race test all pass.
+
+Full evidence and the two handoff prompts: R009 in `docs/BUILD_LOG_2026-07-26.md`.
+
+---
+
+### D20. TasteSkill is an adapted UI audit, not a dashboard generator
+
+**Trigger.** The user asked to use TasteSkill so the shipped frontend does not look generically
+AI-generated and to integrate that discipline into the existing plan.
+
+**Decision.** Vendor the reviewed `design-taste-frontend` v2 skill at exact upstream commit
+`e988add20dab0fa97d7a76781c48961c8184288e` for both Codex and Claude. Apply it through
+`docs/strategy/UI_TASTE_BRIEF.md` as an audit and hard preflight. The design read is a
+single-screen, trust-first regulatory evidence instrument for agency staff and judges. The fixed
+dials are variance 4, motion 2, and density 7.
+
+**Scope adaptation.** TasteSkill itself excludes dashboards and data tables. Trapdoor therefore
+keeps its real four-panel workbench, semantic table/log, Jac client, native CSS, frozen contract,
+and P1/P2 ownership boundary. Its landing-page hero, required imagery, React/Next/npm defaults, and
+advanced motion rules do not apply. No dependency, endpoint, route, field, feature, or legal claim
+changes for this decision.
+
+**Gate.** Before screenshots or video, P2 must pass the project-specific checks for projector
+readability, visible focus, one theme/action-accent/radius system, structural status cues, honest
+locked/fallback states, contract parity, three target resolutions, and the five-second first-failure
+test. This bounded gate survives the plan's "cut polish and animation first" fallback.
+
+Full handoff: `docs/strategy/UI_TASTE_BRIEF.md`. Build receipt: R007 in
+`docs/BUILD_LOG_2026-07-26.md`.
 
 ---
 

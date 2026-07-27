@@ -2,11 +2,11 @@
 
 `jac test` runs against MockLLM so it never touches a backend. This script is
 the other half: it runs `form_hypothesis` against the real model configured in
-jac.toml (local `ollama_chat/qwen3.6` by default, free and offline-safe) and
-prints the tool calls the ReAct loop actually made, in order.
+jac.toml (`openai/gpt-4.1` by default, keyed from $OPENAI_API_KEY) and prints
+the tool calls the ReAct loop actually made, in order.
 
     jac run engine/live_probe.jac
-    LLM_MODEL=claude-haiku-4-5-20251001 jac run engine/live_probe.jac
+    LLM_MODEL=ollama_chat/qwen3.6 jac run engine/live_probe.jac   # keyless fallback
 
 If the tool-call log below is non-empty, the model genuinely reached into the
 graph through walker-backed tools rather than answering from the prompt.

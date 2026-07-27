@@ -130,9 +130,10 @@ number, not the citation.
 - **Best JacHammer** ($400) — **selected.** The official rubric states that the highest Use of Jac
   score also wins this award, which makes it a direct consequence of the 40% criterion rather than a
   separate effort. The track page's alternative description ("use jachammer.ai to build and ship an
-  application") conflicts; the rubric is later and more specific, and **the action is identical under
-  either reading — maximise Use of Jac.** Worth one question to `#ask-an-organizer`, worth zero
-  build time.
+  application") conflicts, so Trapdoor will satisfy both readings with one bounded deployment of the
+  already-tested app. Follow `JACHAMMER_DEPLOYMENT_PLAN.md`; spend no more than 20 minutes, change no
+  product code for the host, and keep the local demo as fallback. Claim tool usage only if the
+  public URL works at the recorded SHA.
 - **Best Use of Firecrawl — conditional, not selected yet.** A late sponsor announcement added this
   subtrack. Pursue it only after the 2:45 gate in D19: Firecrawl becomes the post-freeze answer-key
   witness for the Federal Register reveal, never a blind-zone tool or replacement ingester. It

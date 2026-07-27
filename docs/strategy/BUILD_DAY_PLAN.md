@@ -62,7 +62,7 @@ and battery accordingly.
 | 1:00–2:15 | Lunch | Eat at the keyboard. |
 | 3:30–4:30 | Career AMA | Skip. |
 | 4:30–5:30 | YC workshop | Skip. |
-| **4:30** | **Feature freeze** | Hard. No exceptions. |
+| **4:30** | **Feature freeze** | Hard. No exceptions. The bounded UI taste gate must already pass. |
 | **5:50** | **Partial submission checkpoint** | Draft on Devpost or you may not be judged. |
 | **6:45** | **Internal submit deadline** | Not 7:15. |
 | **7:15** | Submissions close — hard | Late = ineligible. |
@@ -98,6 +98,21 @@ By 4:30, one uninterrupted run must:
 
 If you can do that once, you can do it four times for judges.
 
+### Bounded UI taste gate
+
+Before 4:30, P2 runs [`UI_TASTE_BRIEF.md`](UI_TASTE_BRIEF.md) against the integrated workbench.
+This is a readability, consistency, accessibility, and anti-slop check, not a new feature phase.
+TasteSkill's landing-page hero, imagery, dependency, and animation prescriptions do not apply to
+the four-panel product UI. The existing Jac/native-CSS stack and frozen contract remain fixed.
+
+### Bounded JacHammer deployment gate
+
+After the mounted integration, test, browser, and taste gates pass, make one 20-minute deployment
+attempt using [`JACHAMMER_DEPLOYMENT_PLAN.md`](JACHAMMER_DEPLOYMENT_PLAN.md). Deploy the exact tested
+pushed SHA through `jachammer.ai`; add no hosting feature, dependency, or contract change. If the
+hosted app or its reset path is not stable after one redeploy, stop and record the demo locally with
+`jac start app.jac`.
+
 ---
 
 ## Checkpoint cuts
@@ -116,6 +131,10 @@ whether it's beautiful) while the minimiser carries both Technical Execution and
 | 2:45 | The live agent loop → deterministic search over generated combinations. Keep generation. **Costs Use of Jac points — decide here, not at 4:00.** |
 | 3:30 | The minimiser. Show the raw counterexample. **Close to un-cuttable — it is the hard part the rubric asks about.** |
 | 4:00 | All model/network integration. Lock the happy path. |
+
+The taste gate survives the 1:30 polish cut. "Plain styled panels, no animation" still means
+projector-readable type, visible focus, one coherent token system, honest locked/fallback states,
+and no decorative glow, repeated eyebrows, or fake status chrome.
 
 **Never cut the code beat.** Use of Jac is 40% and the rubric says *"point to it in your demo, don't
 just say it."* Forty seconds of `main.jac` on screen outscores any UI work you could do instead.
@@ -139,8 +158,8 @@ regression, the fictional-data disclosure, the reset, the video, the submission.
       out of date; the multi-track block in `IDEA.md` → Tracks is now dead, not conditional.
 - [ ] **Special awards: Best Use of Jac** ($400) and **AI for Defense** ($500). Both genuine — see
       `DEVPOST_DRAFT.md` → Intended tracks for the exact framing.
-- [ ] **Best JacHammer** ($400) — select **only** if the project was actually built with
-      jachammer.ai. It is a tool-usage award, not the deep-Jac award. Default: skip.
+- [ ] **Best JacHammer** ($400) — make the bounded JacHammer deployment attempt after the core gate;
+      select the tool-usage award only if the public URL works at the recorded tested SHA.
 - [ ] **Both members on the Devpost team**, both registered on Luma, both checked in
 - [ ] Commits from **both** people timestamped inside 10:45 AM–7:15 PM
 

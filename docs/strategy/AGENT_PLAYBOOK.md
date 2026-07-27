@@ -201,6 +201,11 @@ are what you point at when a judge asks "where does this go next?"
 
 ### Phase 5 — UI (**P2 owns this**, parallel from 11:30; integrate 3:30–4:30)
 
+> Before editing, read the vendored `design-taste-frontend` skill and
+> [`UI_TASTE_BRIEF.md`](UI_TASTE_BRIEF.md). Trapdoor is product UI, so apply the skill's audit,
+> consistency, accessibility, and anti-slop gates; do not import its landing-page architecture,
+> imagery, motion, or dependency defaults.
+>
 > `.cl.jac` components only. Tailwind. **No graph-visualisation library.**
 >
 > Four panels: (1) a vertical **clause ladder** for the EAD rules, the walker's path lights up top to
@@ -211,7 +216,8 @@ are what you point at when a judge asks "where does this go next?"
 > Readable from twelve feet. Large type, high contrast, dark background. `R` key resets to opening
 > state.
 
-**Acceptance:** a stranger looks at the screen for five seconds and can point at the failing clause.
+**Acceptance:** a stranger looks at the screen for five seconds and can point at the failing clause;
+the hard preflight in `UI_TASTE_BRIEF.md` passes before screenshots or video.
 
 ### Phase 6 — Freeze and record (4:30–5:50)
 

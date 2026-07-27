@@ -24,18 +24,34 @@ TRAPDOOR asks a software-engineering question about policy design:
 
 ## What it does
 
-For the hackathon demonstration, TRAPDOOR loads a fictional emergency-relief policy and a declared invariant: a verified resident displaced by the fire should have a valid path to relief.
+TRAPDOOR runs against **real federal regulation text**: `8 CFR 274a.13` (the automatic extension of
+employment authorization), **pinned to the version in force on 2022-01-01** and ingested with every
+amendment cross-reference stripped, so the engine cannot read forward from its own snapshot. The
+regulation is real; the **seven applicant controls are synthetic** — constructed from the rule to pin
+its behaviour, not real people and not real filings. The declared invariant: someone who filed on
+time and remains eligible should not lose the legal right to work while the agency is still deciding.
 
 It then:
 
-1. represents clauses, evidence, applicants, exceptions, and decisions as a typed graph;
-2. lets an autonomous red-team choose boundary cases and invoke deterministic walker tools;
-3. returns a minimal failing applicant with the exact clause path;
-4. proposes a narrow policy repair;
-5. reruns legitimate and adversarial cases;
-6. visualizes the before/after execution trace.
+1. represents the policy, source, clauses, applicants, attempts, findings, patches and outcomes as a
+   typed graph (13 node types, 15 edge types);
+2. lets a tool-using agent probe the rule and invoke deterministic walker-backed tools;
+3. returns a **1-minimal** failing applicant with the exact clause path — 11 recorded facts reduced
+   to the 7 that are load-bearing, proved by 19 real walker evaluations;
+4. proposes a narrow repair, and derives a broad one for contrast;
+5. reruns all seven controls against each candidate and **rejects the broad patch** because it lets
+   three anti-fraud controls and one indeterminate control through;
+6. freezes the accepted proposal under a SHA-256 seal before any answer key can be opened.
 
-The central counterexample is deliberately human and legible: a displaced resident cannot provide the proof-of-address documents the fire destroyed.
+The central counterexample is deliberately human and legible: a worker filed the renewal early, stayed
+in the same category, remained eligible — and was denied on **day 195 of a 180-day** automatic
+extension, because the extension expired while the agency was still processing the paperwork.
+
+Then the answer key opens: DHS really did address this, in **87 FR 26614** (4 May 2022). The engine
+grades its own proposal against what was actually published, on four dimensions, and reports a
+**partial match — 2 of 4** on the cached run (1 of 4 on the live local-model run). The parameter and
+the eligibility mechanism agree; the drafting instrument and the temporal scope do not. **This is one
+historical episode, not a hit rate, and not the same fix.**
 
 ## How we built it
 
@@ -65,16 +81,23 @@ _Use only challenges actually encountered. Likely candidates:_
 
 ## Accomplishments
 
-_Replace with measured facts. Examples of acceptable formats:_
+_Measured on the integration branch, 26 July. Every number below was read off a command or the
+running app — replace nothing here with an estimate._
 
-- Built `[N]` typed node types and `[N]` edge types.
-- Implemented `[N]` deterministic walkers.
-- Tested `[N]` synthetic applicants.
-- Found a counterexample in `[N]` agent iterations.
-- Produced a source-linked trace of `[N]` clauses.
-- Reran the complete regression suite in `[N]` milliseconds.
+- Built **13 typed node types** and **15 typed edge types**; the graph is the policy.
+- Implemented **3 deterministic walkers** (`Evaluate`, `Minimise`, `Regress`) and **17 `def:pub`
+  endpoints**, with no hand-written HTTP on either side.
+- Tested **7 synthetic applicant controls** against **5 source-linked clauses** and **3 invariants**.
+- Minimised the counterexample to a **1-minimal** 7-fact set from 11 recorded facts, using **19 real
+  walker evaluations**.
+- **Rejected** the broad repair automatically: 4 controls broken, `C-003` first to escape.
+- **Accepted** the narrow repair: 0 controls broken, exactly 1 row changed, and the authoritative
+  clause value stayed **180** because a staged patch is evaluated through an overlay and never
+  written to the graph.
+- **52 tests passing** (47 engine, 5 ingester) and **17 Jac modules** type-checking with 0 errors and
+  0 warnings.
 
-Do not invent metrics.
+Do not invent metrics. Do not convert the answer-key comparison into a hit rate.
 
 ## What we learned
 
@@ -93,7 +116,12 @@ Possible conclusion, if supported:
 
 ## Safety and scope statement
 
-The demonstration policy and applicants are fictional. TRAPDOOR is a design and testing aid, not legal advice, an eligibility authority, or an automated policy publisher.
+The demonstration **regulation is real** — `8 CFR 274a.13`, pinned to its 2022-01-01 text — and the
+**seven applicant controls are synthetic**, constructed from that text to pin its behaviour. They are
+not real people and not real filings. The comparison against 87 FR 26614 is **one historical
+retrodiction, graded as a partial match**, not an accuracy figure, a hit rate, or evidence that the
+method generalises. TRAPDOOR is a design and testing aid, not legal advice, an eligibility authority,
+or an automated policy publisher.
 
 ## Intended tracks
 

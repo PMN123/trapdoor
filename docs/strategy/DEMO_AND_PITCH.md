@@ -5,8 +5,12 @@
 > **Beat 1 — must ship. The whole point.** The agent reads `8 CFR 274a.13` **as it existed at
 > T = 2022-01-01**, blind. It finds the EAD deadlock, minimises it, has a broad repair rejected, and
 > gets a narrow repair accepted. *Then* the proposal is frozen and hashed and the real amendment is
-> revealed — **the government made the same call.** That is the sentence the demo exists to earn:
-> *"my product reached the conclusion a federal agency reached, without being allowed to see it."*
+> revealed — **the government addressed the same failure mode, by a different instrument.** That is
+> the sentence the demo exists to earn: *"my product found the defect a federal agency later fixed,
+> without being allowed to see the fix."* The grader scores the **remedy** on four dimensions and
+> reports a **partial match: 2 of 4** on the cached 540-day run, **1 of 4** on the live local-model
+> run. Say "partial match" out loud. **Never call it the same fix, and never quote a hit rate** —
+> there is one episode and no denominator.
 >
 > **Beat 2 — stretch, gated at 2:45. Not cut, not promised.** Same agent, same graph machinery, new
 > source slice: the **Medicaid community-engagement IFC** (FR `2026-11094`, 42 CFR 435). Effective
@@ -53,7 +57,8 @@ is the one whose blinded 2022-01-01 snapshot has been verified to still read "18
 
 One story: **a real federal rule was impossible to satisfy for people who had done everything right,
 an agent discovered it without being told and without being allowed to see the fix, and the repair it
-proposed is the one the government actually made.**
+proposed matches the published remedy on some graded dimensions and misses on others** — a partial
+match the engine scores on screen, not a hit.
 
 **Two people, one voice.** P1 drives and narrates simultaneously — rehearse the hands, not just the
 words. P2 does **not** co-present: two narrators on a four-minute demo reads as an unrehearsed team.
@@ -84,8 +89,11 @@ should be at the table — including the 8:45 second round.
    naming the control case that now wrongly passes.
 8. Narrow patch → **Verify** → accepted. Counts update deterministically.
 9. **Freeze and hash the proposal. Show the hash.** Only now unlock the Grader.
-10. **Reveal the answer key** — the 2022 Federal Register amendment. *"It could not see this. It
-    reached the same call."* This is the beat the whole demo exists for; pause on it.
+10. **Reveal the answer key** — the 2022 Federal Register amendment (**87 FR 26614**). *"It could not
+    see this. It found the same failure and reached the same number, by a different instrument."*
+    This is the beat the whole demo exists for; pause on it — and read the **matched** and **missed**
+    columns as they render (`PARTIAL MATCH on 2 of 4` in cached mode) instead of summarising the
+    screen as a hit.
 11. *(Beat 2, only if it shipped)* Same machinery, Medicaid IFC, labelled **`UNVERIFIED — candidate
     finding`**. Say plainly that there is no answer key for this one.
 12. Reset with `R`.
@@ -113,7 +121,16 @@ should be at the table — including the 8:45 second round.
 
 ## 90-second video script
 
-Record this first. It is your safety asset — if the app dies at 7:30, this is what you show.
+> **STALE — do not record this take.** The script below narrates the retired **Bayhaven** fictional
+> disaster-relief fixture: a fictional policy, a thirty-day deadline against a forty-five-day
+> inspection, and invariant `I2`. **None of that is what the app now runs.** The shipped build is
+> real law — `8 CFR 274a.13` pinned at 2022-01-01, five clauses `C1`–`C5`, seven **synthetic
+> applicant controls**, and one **real historical regulatory episode** (87 FR 26614) graded as a
+> partial remedy match. Re-record against the *Rehearsed click path — EAD, real law* above. Video
+> work is deliberately deferred until after integration; the table is kept only so the timing
+> skeleton is not lost.
+
+<details><summary>Retired Bayhaven 90-second script — timing reference only, not a recordable take.</summary>
 
 | Time | Line | Screen |
 |---:|---|---|
@@ -125,6 +142,8 @@ Record this first. It is your safety asset — if the app dies at 7:30, this is 
 | 0:58–1:12 | "It drafts a repair. The broad one is rejected — deterministic walkers show it would let a fraud case through. The LLM proposes; Jac proves." | Rejected patch in red |
 | 1:12–1:24 | "The narrow one tolls the deadline while an inspection is pending. Every legitimate case passes. Every fraud case still fails." | Counts updating |
 | 1:24–1:30 | "Trapdoor proves how rules break before people do." | Logo |
+
+</details>
 
 ---
 
@@ -178,9 +197,17 @@ Open `main.jac` on screen. Two things, nothing else:
 **3:15–3:45 — Real evidence.** *(Criterion 04's 5-descriptor is "demoed with real evidence")*
 
 Put the published Federal Register amendment on screen **beside** the agent's proposal. Say almost
-nothing and let them read it.
+nothing and let them read the matched and missed columns.
 
-> "It proposed this in January 2022 without being allowed to see it. The agency published that."
+> "It proposed this against the rule as it stood in January 2022, without being allowed to see what
+> came next. The agency published that. The grader scores it a partial match — two of four
+> dimensions: the parameter and the eligibility mechanism agree, the drafting instrument and the
+> temporal scope do not."
+
+**Do not say "the same fix."** DHS added a temporary `(d)(5)` with a filing window closing
+2023-10-26 and revived already-lapsed authorizations; Trapdoor rewrites `(d)(3)` permanently. Let the
+`MATCHED` / `MISSED` columns make the claim — they are on screen precisely so nobody has to overstate
+it.
 
 **3:45–4:00 — Close, then stop talking.**
 
@@ -188,7 +215,9 @@ nothing and let them read it.
 > govern people."
 
 **Do not add a roadmap sentence.** *"You're scored on what you show, not what you promise."* Every
-extension — other titles, other sectors, the hit rate — is a **Q&A answer**, not a pitch beat.
+extension — other titles, other sectors — is a **Q&A answer**, not a pitch beat. **There is no hit
+rate to quote.** One episode, no denominator: if a judge asks how often it is right, the honest
+answer is that this build establishes one graded retrodiction, not a rate.
 
 <details><summary>Previous three-minute Bayhaven pitch — retained as the ingestion-failure fallback</summary>
 
@@ -248,10 +277,13 @@ break it.
 tools, reads the trace, and changes strategy based on what failed. The attempt chain is on screen —
 you can watch it change approach.
 
-**Did you plant the bug?** No — and here's the test: reset and run it again. The generated applicants
-differ each time. It's searching an unbounded space, not replaying a script. *(Only say this if
-you've verified it. If you haven't, say "the cases are generated at runtime; the bug is a property of
-the policy, not the fixtures.")*
+**Did you plant the bug?** No. The bug is a property of the pinned rule text, not of the fixtures:
+the seven controls are **synthetic applicants constructed from the regulation**, and the failure is
+derived by walking `C1`–`C5` and minimising. Say it that way. **Do not claim the applicants are
+regenerated differently on every run** — the control pack is fixed and seeded so the demo is
+reproducible, and in `TRAPDOOR_DRAFT_MODE=cached` no model call is made at all. The honest line:
+*"the cases are fixed so you can re-run them; the defect is in the rule, and the minimiser proves
+which seven facts are load-bearing."*
 
 **Does AI decide eligibility?** No. The model generates test cases and drafts text. Explicit
 conditions and deterministic walkers produce every verdict.
@@ -259,8 +291,9 @@ conditions and deterministic walkers produce every verdict.
 **Why not a spreadsheet?** A spreadsheet can't tell you that two clauses are jointly unsatisfiable.
 That's a reachability question over relationships, which is what walkers do.
 
-**Is this legal advice?** No. Fictional policy, synthetic applicants, a pre-deployment testing
-instrument.
+**Is this legal advice?** No. The **regulation is real** (`8 CFR 274a.13`, pinned at 2022-01-01); the
+**seven applicant controls are synthetic** and are not real people or real filings; and the whole
+thing is a pre-deployment testing instrument, not an eligibility authority.
 
 **How do you stop the repair from enabling fraud?** The patch is staged, not applied. It activates
 only if every previously-eligible case still passes and every fraud control still fails. You saw one
@@ -291,6 +324,9 @@ handled calmly and remember a failure handled badly.
 - [ ] The word "impossible" is said out loud
 - [ ] The rejected patch appears in red before the accepted one
 - [ ] A case *stops* passing after the patch
-- [ ] "Fictional policy · synthetic applicants" visible throughout
+- [ ] Real-regulation provenance visible throughout: citation, `snapshot 2022-01-01`, `body_sha256`,
+      and the synthetic-control disclosure. **Not** "fictional policy" — the regulation is real
+- [ ] The answer key reads as a **partial match (2 of 4 cached / 1 of 4 live)**, never as the same fix
+- [ ] No hit rate, accuracy figure, or success rate is spoken or on screen
 - [ ] Three-minute and four-minute versions both end clean, unrushed
 - [ ] Reset works from any state, including mid-failure
