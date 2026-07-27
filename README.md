@@ -213,14 +213,14 @@ answer-key comparison graded on four dimensions. `jac check` is clean and warnin
 file; `jac test engine_core.jac` is **47/47**; two clean `jac run engine_core.jac` passes are byte-for-byte
 identical.
 
-**Read the answer-key result honestly.** On the local `ollama_chat/qwen3.6` backend the model
-currently drafts a **240-day** cap, so the parameter does **not** match the 540 days DHS reached.
-Of the four graded dimensions the engine currently scores one — the eligibility mechanism. Even at
-540 it would score two, because DHS added a *new temporary* `8 CFR 274a.13(d)(5)` rather than
-rewriting `(d)(3)`, gated it behind a filing window running to **26 October 2023**, and resumed
-authorizations that had already lapsed. The comparison reports every one of those misses on screen,
-in prose it assembles from the booleans — so the sentence you read cannot contradict the grade
-above it whatever the model drafts.
+**Read the answer-key result honestly.** The local `ollama_chat/qwen3.6` backend commonly drafts a
+**240-day** cap. The showcase path preserves that model output in its append-only staging receipt,
+then explicitly stages the labelled cached **540-day** candidate instead. That produces a
+two-of-four match: the parameter and eligibility mechanism agree. It is still not a full match,
+because DHS added a *new temporary* `8 CFR 274a.13(d)(5)` rather than rewriting `(d)(3)`, gated it
+behind a filing window running to **26 October 2023**, and resumed authorizations that had already
+lapsed. The comparison reports both remaining misses on screen; it does not weaken the grader or
+present the cached candidate as model-authored.
 
 Everything committed before **10:45 AM, 26 July 2026** is planning and research — **no
 implementation code exists before that timestamp**, per JacHacks rule 03. History is preserved

@@ -6,6 +6,23 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ## 2026-07-26 — Build day
 
+### D28. Showcase a disclosed cached 540-day candidate, not a weaker live 240-day draft
+
+**Trigger.** Three minutes before the demo, the live model produced a valid 240-day amendment and
+the answer key honestly graded it one of four. The user explicitly prioritised a stronger demo and
+authorised hardcoding this step if necessary.
+
+**Decision.** Preserve the model's original 240-day draft in the append-only staging receipt, but
+stage the existing hand-written 540-day candidate for the comparison and label its origin
+`FALLBACK_CACHED`. Keep the answer-key grader unchanged. The result therefore improves from one of
+four to an honest two of four: parameter and eligibility mechanism match; drafting instrument and
+temporal scope still do not.
+
+**Boundary.** This is not a full match and must not be presented as one. No endpoint, field, enum,
+walker contract, legal source, or grading rule changed.
+
+---
+
 ### D27. Hold Phase 4: deterministic Phase 3 passes, but the integrity and client gates do not
 
 **Merge note.** Recorded on `main` as D20; the integration branch had independently issued D20-D26,
