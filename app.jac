@@ -53,17 +53,6 @@ import from main {
     Hypothesis, PatchDraft, PatchDraftRun, PatchStagingRun, PatchView, ProbeRun,
     ProposalView, RegressionResult, RegressionRow, SourceView, StepView, TraceView
 }
-import from analysis.intake {
-    analyze_document_chunk,
-    get_intake_document,
-    ingest_ecfr_rule,
-    ingest_pdf,
-    search_ecfr_rules,
-    CandidateFinding,
-    ChunkAnalysis,
-    IntakeReceipt,
-    RuleSearchResult
-}
 import from .frontend { app as ClientApp }
 
 
