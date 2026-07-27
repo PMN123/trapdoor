@@ -194,6 +194,19 @@ glob EAD_CITATION_SHORT: str = "8 CFR 274a.13(d)";
 # The one case Phase 3 is about: the worker who complied and lost anyway.
 glob FINDING_CASE_ID: str = "C-001";
 
+# The model the agent runs on when $LLM_MODEL is unset. It is a glob rather than
+# three separate literals because it used to be three separate literals, and a
+# default that appears in more than one place is a default that eventually
+# disagrees with itself - the app would call one model while the status banner
+# named another. Keep this in step with `default_model` in jac.toml, which is
+# the one copy the Jac side cannot read.
+#
+# OpenAI is the default because the demo hinges on the ReAct loop actually
+# settling. The key is read from $OPENAI_API_KEY by litellm and never appears in
+# this repository. `LLM_MODEL=ollama_chat/qwen3.6 jac start app.jac` is the
+# keyless offline fallback if the wifi dies.
+glob DEFAULT_LLM_MODEL: str = "openai/gpt-4.1";
+
 # ==========================================================================
 # The evaluator.
 #
@@ -461,7 +474,7 @@ def:pub engine_status -> EngineStatus {
         case_count=len(_seeded_cases()),
         invariant_count=len([policy ->:Guards:-> [?:Invariant]]),
         source_sha256=source_hash(),
-        llm_backend=os.getenv("LLM_MODEL", "ollama_chat/qwen3.6")
+        llm_backend=os.getenv("LLM_MODEL", DEFAULT_LLM_MODEL)
     );
 }
 
@@ -562,7 +575,7 @@ def:pub replay_control_pack -> list[TraceView] {
 # that can reach eCFR, the Federal Register, or any post-2022-01-01 text.
 # ==========================================================================
 
-glob llm: any = Model(model_name=os.getenv("LLM_MODEL", "ollama_chat/qwen3.6"));  # jac:ignore[W1037]
+glob llm: any = Model(model_name=os.getenv("LLM_MODEL", DEFAULT_LLM_MODEL));  # jac:ignore[W1037]
 
 # --------------------------------------------------------------------------
 # Demo mode. One environment variable, and it is the only thing in this engine
