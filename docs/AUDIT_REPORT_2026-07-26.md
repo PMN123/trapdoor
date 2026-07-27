@@ -388,3 +388,115 @@ This 45-minute audit is **broad and risk-based, not mathematically exhaustive**.
 - Auditor: Claude Code (Claude Sonnet 5), single coordinator model
 - Audit date: 2026-07-26, 16:05–16:50 UTC
 - Audit duration: 45 minutes elapsed
+
+---
+
+# Triage addendum — 2026-07-26, on `codex/p1-p2-integration`
+
+The audit ran against `73a909a` on `codex/p2-live-case-graph`. Every finding was re-tested against
+the integration branch on a live server (`TRAPDOOR_DRAFT_MODE=cached jac start app.jac`). **Two of
+the four did not reproduce, one was already fixed by the integration merge, and one was real.**
+Recorded here so nobody re-opens a closed finding.
+
+| ID | Audit severity | Verdict on re-test | Action |
+|---|---|---|---|
+| AUD-001 | Medium | **Does not reproduce** — misdiagnosis | Documented the actual rule |
+| AUD-002 | Medium | **Does not reproduce** — misdiagnosis | Documented 422 vs. refusal |
+| AUD-003 | Low | **Already fixed** by the merge | None |
+| AUD-004 | Low/Med | **Does not reproduce** | None |
+| *(unnumbered)* | — | **Real** — unbounded `goal` | Fixed, see below |
+
+### AUD-001 — no contract inconsistency exists
+
+The claim was that some endpoints take `{"args": [...]}` and others take named fields. Re-tested:
+`{"args": ["C-001"]}` to `evaluate_case` returns **422**, not 200. There is no `args` envelope
+anywhere in the API. Every endpoint takes its declared parameter names as body fields; the
+zero-parameter endpoints (`engine_status`, `list_cases`, `stage_repair`, …) accept *any* body
+including `{"args": …}` because they ignore it, which is what the audit mistook for a second
+calling convention. The contract is uniform.
+
+**Kept from this finding:** it was a reasonable misreading, and the reason it happened is that
+`docs/CONTRACT.md` showed a worked `curl` example without ever stating the rule. It now states it,
+under *Transport → Request bodies*.
+
+### AUD-002 — premature transitions already return domain refusals
+
+The fingerprint quoted in the finding — `{"detail":[{"type":"missing","loc":["body","patch_id"]}]}`
+— is a **missing-required-field** error, i.e. the request was sent with an empty body and was
+rejected by schema validation before reaching the engine. It is not what a premature state
+transition returns. Re-tested with a well-formed body:
+
+| Request | Result |
+|---|---|
+| `freeze_proposal {"patch_id":"PATCH-NARROW"}` before staging | **200** · `ProposalView`, `frozen: false`, reason in `note` |
+| `reveal_answer_key {"patch_id":"PATCH-NARROW"}` before freeze | **200** · `AnswerKeyView`, all fields blank, reason in `lock_reason` |
+| `evaluate_case {"case_id":"NOPE-999"}` | **200** · `TraceView`, `NEEDS_REVIEW`, reason in `reason` |
+
+`_locked_proposal` and `_locked_key` in `main.jac` have always done exactly what the finding's
+"Fix" section asked for. The remaining 422s are correct schema validation and disclose only the
+parameter names this contract publishes. The 422-vs-refusal distinction is now written down in
+`docs/CONTRACT.md` so the next reader does not repeat the test.
+
+### AUD-003 — closed by the integration merge
+
+Real at the audited commit, already gone here. `73a909a` genuinely had 41 tests; the integration
+branch has **47**, and `docs/`, `README.md` and `app.jac` all already say 47.
+
+```
+jac test main.test.jac    -> 47 passed
+jac test ingest_ecfr.test.jac -> 5 passed
+```
+
+### AUD-004 — cached-mode probe returns 200, not 400
+
+`run_probe` with `TRAPDOOR_DRAFT_MODE=cached` returns **HTTP 200** with
+`agent_status: "FALLBACK_DETERMINISTIC"` and an `agent_note` that names the environment variable and
+states no model was called. That is already the "domain-level cached-mode indicator" the finding
+asked for. The observed 400 was not reproducible; most likely the same empty-body mistake as
+AUD-002 (`run_probe` requires `goal`).
+
+### The one real finding: `goal` was unbounded — FIXED
+
+Buried in the coverage matrix as *"Bounded invalid/malformed input — FAIL"* rather than raised as a
+numbered issue, and it was the only claim that held up. A 200 KB `goal` was accepted, written into
+the append-only ledger as `Attempt.goal`, and in live mode would have gone straight into the model
+prompt.
+
+**Fix:** `main.jac` now bounds `goal` at the top of `run_probe` against a new
+`PROBE_GOAL_MAX_CHARS = 2000`, before the value reaches `form_hypothesis`, the `Attempt`, or the
+response. Truncation is reported in `agent_note` rather than applied silently. `run_probe` stays
+total — it never raises on a long goal, because a demo must not die on a malformed request.
+
+Verified: a 200 000-char goal now comes back with `len(goal) == 2000` and the note *"The goal was
+truncated from 200000 to 2000 characters before it was used or recorded."*; a normal 96-char goal is
+byte-identical to before, with no note and `confirmed: true`.
+
+### Also fixed: the favicon 404 (OBS-003)
+
+`[client.app_meta_data]` in `jac.toml` now sets the tab title to **Trapdoor** (it was the toolchain
+default *"Jac App (Dev)"* — worth catching before a demo) and supplies an inline SVG icon, so the
+console no longer logs a `/favicon.ico` 404.
+
+One trap worth recording: 0.34.6 emits these values as **unquoted** HTML attributes, so any value
+containing a literal space is truncated at the first space by the HTML parser. The first attempt
+shipped a silently-broken icon `href` for exactly this reason. Spaces inside the SVG are now
+percent-encoded as `%20`, and `description` is omitted because it cannot be expressed without
+spaces. Verified by decoding the emitted `href` back to well-formed XML.
+
+### Items the audit left NOT RUN
+
+- **Reduced motion** — moot. `frontend.css` contains no `animation`, `transition` or `@keyframes`
+  at all, so there is nothing for `prefers-reduced-motion` to reduce.
+- **Full keyboard tab order, reset-while-in-flight, rapid double-activation** — still unverified.
+  These sit in `*.cl.jac` / `frontend.css`, which are P2-owned under `docs/strategy/TEAM_SPLIT.md`,
+  so they are left for P2 rather than reached across the ownership boundary.
+
+### Post-fix verification
+
+```
+jac check .                    -> 17 passed
+jac test main.test.jac         -> 47 passed
+jac test ingest_ecfr.test.jac  ->  5 passed
+```
+
+Files touched: `main.jac`, `jac.toml`, `docs/CONTRACT.md`, this report. No `*.cl.jac` was modified.
