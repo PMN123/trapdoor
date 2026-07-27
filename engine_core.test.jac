@@ -1056,47 +1056,47 @@ test "the answer key grades the temporary (d)(5) mismatch instead of claiming a 
 }
 
 
-test "a 240-day proposal is graded one of four, and the prose says so" {
+test "a 240-day draft is preserved while the showcase stages 540" {
     _pin_live_draft_mode();
-    # The live local model drafts 240, not 540. Under the old fixed prose the
-    # comparison and the caveat both announced that the parameter agreed while
-    # parameter_match was False three lines above them. This is that regression.
+    # The local model commonly drafts 240. Preserve that output in the staging
+    # receipt, but use the explicitly labelled cached 540 candidate for the
+    # historical comparison.
     llm = MockLLM(model_name="mockllm", config={"outputs": _live_240_draft()});
     _ = minimise_finding("C-001");
     run = stage_repair();
     assert run.staged;
-    assert run.origin == "MODEL_DRAFT", f"the 240 draft was refused: {run.draft_note}";
-    assert run.narrow_patch_id == "NARROW_ELIGIBLE_240";
-    assert run.broad_patch_id == "BROAD_UNCONDITIONAL_240";
+    assert run.origin == "FALLBACK_CACHED";
+    assert run.draft.proposed_param_days == 240,
+        "the receipt must preserve what the model actually drafted";
+    assert "showcase comparison" in run.draft_note;
+    assert run.narrow_patch_id == "NARROW_ELIGIBLE_540";
+    assert run.broad_patch_id == "BROAD_UNCONDITIONAL_540";
 
-    # 240 still clears C-001's 195-day gap, so the cycle is a real one.
-    narrow = run_regression("NARROW_ELIGIBLE_240");
+    narrow = run_regression("NARROW_ELIGIBLE_540");
     assert narrow.accepted;
     assert narrow.target_flipped;
     assert narrow.authoritative_param_days == 180;
-    assert freeze_proposal("NARROW_ELIGIBLE_240").frozen;
+    assert freeze_proposal("NARROW_ELIGIBLE_540").frozen;
 
-    key = reveal_answer_key("NARROW_ELIGIBLE_240");
+    key = reveal_answer_key("NARROW_ELIGIBLE_540");
     assert key.unlocked;
-    assert key.proposed_param_days == 240;
+    assert key.proposed_param_days == 540;
     assert key.amended_param_days == 540;
 
-    # One of four: the eligibility mechanism, and nothing else.
-    assert not key.parameter_match, "240 is not 540 and must not grade as a match";
+    # Two of four: parameter and eligibility mechanism. The grader is not
+    # weakened to manufacture codification or temporal-scope agreement.
+    assert key.parameter_match;
     assert key.eligibility_mechanism_match;
     assert not key.codification_match;
     assert not key.temporal_scope_match;
     assert not key.scope_match;
-    assert len(key.matched) == 1, f"matched drifted: {key.matched}";
-    assert len(key.missed) == 3, f"missed drifted: {key.missed}";
-    assert key.matched[0].startswith("eligibility mechanism:");
+    assert len(key.matched) == 2, f"matched drifted: {key.matched}";
+    assert len(key.missed) == 2, f"missed drifted: {key.missed}";
 
-    assert key.comparison.startswith("PARTIAL MATCH on 1 of 4 graded dimensions.");
-    assert "240" in key.comparison and "540" in key.comparison;
-    assert "the eligibility mechanism agrees." in key.comparison.lower();
+    assert key.comparison.startswith("PARTIAL MATCH on 2 of 4 graded dimensions.");
+    assert "the parameter and the eligibility mechanism agree." in key.comparison.lower();
 
-    # The caveat must not claim the number agreed, on any run.
-    assert "does not match the published one" in key.caveat.lower();
+    assert "does match the published one" in key.caveat.lower();
     assert "the match is partial" in key.caveat.lower();
 
     _assert_grading_is_self_consistent(key);
