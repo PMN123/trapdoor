@@ -592,6 +592,14 @@ glob DRAFT_MODE_ENV: str = "TRAPDOOR_DRAFT_MODE";
 glob DRAFT_MODE_LIVE: str = "live";
 glob DRAFT_MODE_CACHED: str = "cached";
 
+# `goal` is the one caller-supplied free-text field in the whole API, and it is
+# the only one that reaches two places that should never take an unbounded
+# string: the model prompt in live mode, and the Attempt written to the ledger,
+# which is append-only. So it is bounded once at the door rather than trusted -
+# a 200KB goal is not a request anyone means, and the engine should not persist
+# it or pay to tokenise it just because a caller sent it.
+glob PROBE_GOAL_MAX_CHARS: int = 2000;
+
 
 """Which mode this process runs in. Live unless the environment explicitly asks for cached."""
 def _draft_mode -> str {
@@ -732,6 +740,18 @@ def:pub run_probe(goal: str) -> ProbeRun {
     _ = ensure_graph();
     TOOL_CALL_LOG.clear();
 
+    # Bound the caller's goal before anything reads it. Truncating rather than
+    # refusing keeps this function total - it always returns a ProbeRun, because
+    # a demo must not die on a malformed request - but the truncation is said out
+    # loud in agent_note rather than silently swallowed.
+    goal_truncated = len(goal) > PROBE_GOAL_MAX_CHARS;
+    probe_goal = goal[:PROBE_GOAL_MAX_CHARS] if goal_truncated else goal;
+    truncation_note = "";
+    if goal_truncated {
+        truncation_note = f"The goal was truncated from {len(goal)} to "
+            + f"{PROBE_GOAL_MAX_CHARS} characters before it was used or recorded. ";
+    }
+
     # The ReAct loop is allowed to fail. On 0.34.6 a loop that exhausts its
     # iterations dies inside byLLM's forced-finish path, and a stalled model must
     # never take down a live demo - so we fall back to the deterministic detector
@@ -749,7 +769,7 @@ def:pub run_probe(goal: str) -> ProbeRun {
         hypothesis = _deterministic_hypothesis();
     } else {
         try {
-            hypothesis = form_hypothesis(goal);
+            hypothesis = form_hypothesis(probe_goal);
         } except Exception as err {
             agent_status = "FALLBACK_DETERMINISTIC";
             agent_note = f"ReAct loop did not settle ({str(err)[:120]}); "
@@ -769,7 +789,7 @@ def:pub run_probe(goal: str) -> ProbeRun {
     seq = len([ledger ->:Logged:-> [?:Attempt]]) + 1;
     attempt = Attempt(
         attempt_id=f"A{seq}",
-        goal=goal,
+        goal=probe_goal,
         defect_pattern=hypothesis.defect_pattern,
         hypothesis=hypothesis.statement,
         probe_case_id=hypothesis.probe_case_id,
@@ -785,13 +805,13 @@ def:pub run_probe(goal: str) -> ProbeRun {
 
     return ProbeRun(
         attempt_id=attempt.attempt_id,
-        goal=goal,
+        goal=probe_goal,
         hypothesis=hypothesis,
         tool_calls=calls,
         trace=trace,
         confirmed=confirmed,
         agent_status=agent_status,
-        agent_note=agent_note
+        agent_note=truncation_note + agent_note
     );
 }
 
