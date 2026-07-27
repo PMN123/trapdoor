@@ -55,6 +55,44 @@ Returned objects carry `_jac_type` / `_jac_id` / `_jac_archetype` bookkeeping ke
 rehydrates them into typed instances automatically; a raw REST consumer should read the real fields
 and ignore those three.
 
+### Request bodies — one rule, no envelope
+
+**The request body is a JSON object whose keys are the function's declared parameter names.** That
+is the whole rule, and it is the same for all 17 endpoints:
+
+| Endpoint shape | Body |
+|---|---|
+| `def:pub evaluate_case(case_id: str)` | `{"case_id": "C-001"}` |
+| `def:pub freeze_proposal(patch_id: str)` | `{"patch_id": "..."}` |
+| `def:pub run_probe(goal: str)` | `{"goal": "..."}` |
+| `def:pub engine_status` *(no parameters)* | `{}` |
+
+**There is no `{"args": [...]}` envelope.** Sending one is a 422 on every endpoint that takes a
+parameter, because `args` is not a declared parameter name and the real one is then missing. The
+zero-parameter endpoints appear to accept `{"args": [...]}` only because they ignore the body
+entirely — they accept any JSON object, including `{}`. Do not read that as a second calling
+convention; there is one convention, and `{}` is what the fixture loop above sends.
+
+### What an error looks like — 422 vs. a domain refusal
+
+These are two different things and they are easy to confuse:
+
+- **HTTP 422 means the request never reached the engine.** A required field is missing, or a field
+  has the wrong JSON type. The body is FastAPI's `{"detail": [...]}` schema report, naming the
+  offending field. It describes *the request*, not the state of the run, and it discloses nothing
+  beyond the parameter names this contract already publishes.
+- **A refused *operation* is HTTP 200 with the normal envelope.** Lifecycle violations are answers,
+  not errors: the engine returns the endpoint's own return type with the refusal stated in a field.
+  Freezing an unstaged patch returns a `ProposalView` with `frozen: false`, empty `sha256`, and the
+  reason in `note`. Revealing before the freeze returns an `AnswerKeyView` with every answer field
+  blank and the reason in `lock_reason`. An unknown `case_id` returns a `TraceView` with verdict
+  `NEEDS_REVIEW`, an empty `trace`, and the reason in `reason`.
+
+So a client must not treat "the operation was refused" as a transport failure. Check the domain
+field (`frozen`, `lock_reason`, `verdict`), not the status code. The status code is 200 whenever the
+engine actually ran, **including when it ran and said no** — which is the behaviour the answer-key
+lock depends on.
+
 ---
 
 ## Endpoints
