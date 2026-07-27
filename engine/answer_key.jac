@@ -6,9 +6,9 @@ This is the only module in the repository that knows what happened after
 The isolation rule, stated plainly: **nothing in the blind zone imports this
 file.** Not `engine/ead_2022.jac`, not `engine/clauses.jac`, not
 `engine/repair.jac`, and none of the walker-backed tools handed to the model
-in `main.jac`. `main.jac` imports exactly one function from here - `reveal` -
+in `engine_core.jac`. `engine_core.jac` imports exactly one function from here - `reveal` -
 and the view type it returns, so no answer-key string appears anywhere in
-the file that defines the agent's tool grant. `main.test.jac` greps every
+the file that defines the agent's tool grant. `engine_core.test.jac` greps every
 LLM-visible surface for these strings, so the boundary is checked rather
 than promised.
 
@@ -42,7 +42,7 @@ up to a hit.
 import from engine.policy { ProposalFacts }
 
 # --------------------------------------------------------------------------
-# The wire shape. Declared here rather than in main.jac so that main.jac
+# The wire shape. Declared here rather than in engine_core.jac so that engine_core.jac
 # never has to spell out a single one of the values below.
 # --------------------------------------------------------------------------
 
@@ -214,7 +214,7 @@ def _open(text: str) -> str {
 """Open the answer key, or refuse without leaking it.
 
 **Pinned `sv`, and that is a blinding rule rather than a build detail.** Once
-`main.jac` carries a client codespace the compiler starts placing declarations,
+`engine_core.jac` carries a client codespace the compiler starts placing declarations,
 and reference propagation would happily pull this module's globals into the
 JavaScript bundle - which would ship 87 FR 26614, its summary and its filing
 window to the browser, readable in devtools before anything is frozen. `sv`

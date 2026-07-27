@@ -1,6 +1,6 @@
 import "./AgentActivity.css";
 import from ..engine_client { DemoStage }
-sv import from ..main { ProbeRun }
+sv import from ..engine_core { ProbeRun }
 
 
 """The probe panel: whatever `run_probe()` actually did, including failing.

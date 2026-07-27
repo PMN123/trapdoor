@@ -9,7 +9,7 @@ the meaning of `PatchStagingRun.draft`. Read that changelog row before the next 
 newest row, ~15:30, adds the opt-in `TRAPDOOR_DRAFT_MODE` demo mode and changes no shape and no
 client code — see *Demo mode* below.
 
-The canonical copy lives in the docstring at the top of [`main.jac`](../main.jac#L10). This file is
+The canonical copy lives in the docstring at the top of [`engine_core.jac`](../engine_core.jac#L10). This file is
 the same contract with worked examples, kept so P2 never has to open an engine file to build against
 it.
 
@@ -422,7 +422,7 @@ obj PatchDraftRun {
 
 ### The two regression outcomes, pinned
 
-Both are asserted in `main.test.jac`. If the UI shows anything else, the UI is wrong.
+Both are asserted in `engine_core.test.jac`. If the UI shows anything else, the UI is wrong.
 
 | patch | result | `first_escaped_control` | rows not ok |
 |---|---|---|---|
@@ -507,7 +507,7 @@ the demo should always reproduce, and do not pin a `sha256` in a fixture.
 
 `AnswerKeyView.claim_label` is the string `"one historical retrodiction"`. Render it verbatim and
 render `caveat` in full. **Do not caption this as a hit rate, an accuracy figure, or a success
-rate** — there is one case and no denominator, and `main.test.jac` asserts those words never appear
+rate** — there is one case and no denominator, and `engine_core.test.jac` asserts those words never appear
 in the claim label.
 
 **The comparison is graded on four dimensions and it is a partial match, not a hit.** The earlier
@@ -631,7 +631,7 @@ Verified over the wire. These are `str`-based enums, so JSON gives you the bare 
 ## The seeded control pack
 
 Seven cases, fixed ids, fixed answers. **These are what the results matrix renders.** Every one of
-them is asserted in `main.test.jac`, so if the UI shows something different, the UI is wrong.
+them is asserted in `engine_core.test.jac`, so if the UI shows something different, the UI is wrong.
 
 | case_id | control_kind | verdict | first failing | what it is |
 |---|---|---|---|---|
@@ -662,7 +662,7 @@ independent conditions in one sentence; splitting them across two rungs is what 
 *which* of the two a case failed. Do not de-duplicate them in the UI.
 
 **There is no `(d)(1)(iv)`.** Paragraph (d)(1) has exactly three subparagraphs. If a citation
-string ever contains `(d)(1)(iv)`, it is a bug — `main.test.jac` asserts against it.
+string ever contains `(d)(1)(iv)`, it is a bug — `engine_core.test.jac` asserts against it.
 
 **The category codes (`c09`, `c33`, …) are an evaluator classification, not section text.** The
 section states the (d)(1)(iii) condition qualitatively and defers the category list to USCIS
@@ -705,7 +705,7 @@ curl -s -X POST http://localhost:8000/function/evaluate_case \
 Start the engine API without bundling a client:
 
 ```bash
-jac start main.jac --no-client        # note the hyphen; --no_client is not a flag
+jac start --no-client        # note the hyphen; --no_client is not a flag
 ```
 
 ---

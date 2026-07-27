@@ -1,6 +1,6 @@
 import "./StoryRail.css";
 import from ..engine_client { DemoStage }
-sv import from ..main {
+sv import from ..engine_core {
     AnswerKeyView,
     EngineStatus,
     PatchStagingRun,

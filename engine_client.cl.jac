@@ -5,9 +5,9 @@ typed contract objects as props and never call the server themselves, so a
 contract move lands in one method here rather than in four components.
 
 **Why the wire types are not re-exported from this module.** An
-`sv import from main { TraceView }` here, re-exported as
+`sv import from engine_core { TraceView }` here, re-exported as
 `import from .engine_client { TraceView }`, passes `jac check` and builds under
-`jac build --client web`, then fails `jac start app.jac --dev` because the
+`jac build --client web`, then fails `jac start main.jac --dev` because the
 sv-imported name has no client-side presence to export. Each client module
 `sv import`s the wire types it names in a signature straight from `main`
 (`..main` from `components/`). Only the calls are centralised.
@@ -16,7 +16,7 @@ Nothing in this file invents a value. Every number, id, date and verdict on
 screen came back from an endpoint this session.
 """
 
-sv import from main {
+sv import from engine_core {
     audit_counts,
     engine_status,
     evaluate_case,

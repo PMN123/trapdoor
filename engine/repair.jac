@@ -2,7 +2,7 @@
 
 Everything in this module is pure and offline: no model, no network, no wall
 clock, no randomness. Same graph in, same facts and same hash out, forever.
-The walkers that drive it live in `main.jac`, because a walker traversing the
+The walkers that drive it live in `engine_core.jac`, because a walker traversing the
 graph is the thing worth putting on screen.
 
 BLIND ZONE. This module knows nothing about any amendment later than
@@ -10,7 +10,7 @@ BLIND ZONE. This module knows nothing about any amendment later than
 allowed to name what actually happened, and nothing here imports it.
 
 Where the proposed number comes from, stated plainly. On the shipping path it
-comes from the model: `stage_repair` in main.jac calls a typed `by llm()`
+comes from the model: `stage_repair` in engine_core.jac calls a typed `by llm()`
 draft, `validate_draft` below accepts or rejects it deterministically, and
 `stage_pair` stages **that draft** as the candidate the regression runs and
 the freeze seals. The `CACHED_EXTENSION_DAYS` constant further down is a
@@ -193,7 +193,7 @@ def finding_summary(case_id: str, kept: int, dropped: int, reason: str) -> str {
 #
 # The model drafts; this module decides whether the draft is even admissible,
 # and then stages it. Nothing here can accept a patch - only the `Regress`
-# walker in main.jac may move a `PatchCandidate.status` - and nothing here
+# walker in engine_core.jac may move a `PatchCandidate.status` - and nothing here
 # writes to a `Clause`. Those two facts are what make it safe to let a model
 # author the proposal that actually gets regressed.
 #

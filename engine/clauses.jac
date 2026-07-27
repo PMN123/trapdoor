@@ -2,7 +2,7 @@
 
 This module is the authority on eligibility. It is pure: same `Clause` +
 same `Applicant` fields in, same `ClauseCheck` out, every time, with no
-model call, no clock read, and no network. The walker in `main.jac` supplies
+model call, no clock read, and no network. The walker in `engine_core.jac` supplies
 the ordering; this file supplies the truth of each individual gate.
 
 `Applicant.as_of` is the date the check is run *as of*. It is data, never

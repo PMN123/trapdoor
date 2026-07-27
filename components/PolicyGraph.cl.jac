@@ -1,5 +1,5 @@
 import "./PolicyGraph.css";
-sv import from ..main { CaseView, ClauseView, SourceView, StepView, TraceView }
+sv import from ..engine_core { CaseView, ClauseView, SourceView, StepView, TraceView }
 
 
 """The `StepView` the walker recorded for this clause, or None if it never got there."""
@@ -70,7 +70,7 @@ def:pub ClauseNode(
 }
 
 
-"""The engine's own graph, projected: the nodes and edges `main.jac` actually declares.
+"""The engine's own graph, projected: the nodes and edges `engine_core.jac` actually declares.
 
 Every relation drawn here is a real edge archetype from `engine/policy.jac` —
 `Sourced`, `Contains`, `Precedes`, `Holds`, `Produced` — drawn in the direction

@@ -25,6 +25,13 @@ Do not assume older-Jac syntax from memory. Before writing Jac, consult authorit
   `has reports: list[T] = [];`.
 - **`jac run` persists the graph in `.jac/`** — re-runs accumulate nodes. `rm -rf .jac` (or `jac clean`)
   for a fresh graph in demos/tests.
+- **`jac start`'s filename is a positional with `default: main.jac`, and it does NOT read
+  `entry-point` from `jac.toml`.** The key is honoured only when you name the file yourself. Any host
+  that runs a bare `jac start` — the Jac IDE sandbox, the JacHammer preview — compiles `main.jac` as
+  the client entry regardless. So **the full-stack entry must literally be `main.jac`**: the generated
+  `_entry.js` does `import { app } from "./main.js"`, and if that module exports no `app` the mount
+  throws and the page renders blank with *"does not provide an export named 'app'"* in the console.
+  This is why the engine lives in `engine_core.jac` and `main.jac` is a thin mount.
 
 ## Compiler gotchas found while building the engine — 26 July, verified on 0.34.6
 
@@ -76,7 +83,7 @@ frozen walker contract, existing stack, and repository rules take precedence ove
 React/Next/npm, landing-page, imagery, and motion prescriptions.
 
 This gate does not change ownership: P2 alone edits client Jac and styling; P1 alone mounts the
-client or changes `main.jac` and `jac.toml`. Add no UI dependency or feature to satisfy a taste rule.
+client or changes `engine_core.jac` and `jac.toml`. Add no UI dependency or feature to satisfy a taste rule.
 The bounded visual gate must pass before screenshots and video even when animation and other polish
 have been cut.
 
@@ -100,7 +107,7 @@ merge, large ones conflict.
    **Never `git add -f`.**
 3. **Build:** `jac check <file>` on every `.jac` file in the diff. A commit that does not type-check
    is a landmine for the other person.
-4. **Ownership:** P1 commits engine files (`main.jac`, `engine/**`, `main.test.jac`, `jac.toml`);
+4. **Ownership:** P1 commits engine files (`engine_core.jac`, `engine/**`, `engine_core.test.jac`, `jac.toml`);
    P2 commits client files (`*.cl.jac`, styling, the ingester). A diff crossing that boundary means
    you edited someone else's file — stop, do not commit over it. See `docs/strategy/TEAM_SPLIT.md`.
    **`docs/CONTRACT.md` is P1-owned and read-only for P2.**

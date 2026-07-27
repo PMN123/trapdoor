@@ -5,7 +5,7 @@ credibility claim Trapdoor makes rests on the evaluator being an authority
 rather than an opinion, and the only way to show that is to run the same
 applicant twice and get the same ordered trace back both times.
 
-Run with a clean graph: `jac clean --all --force && jac test main.jac -v`.
+Run with a clean graph: `jac clean --all --force && jac test engine_core.jac -v`.
 `jac run` persists the root graph in .jac/, so a stale graph is the first
 thing to suspect if these go red without a source change.
 """
@@ -47,7 +47,7 @@ glob EXPECTED_CITATIONS: list[tuple] = [
 # --------------------------------------------------------------------------
 # Demo mode is an environment variable, so this suite has to control the
 # environment rather than inherit it. `TRAPDOOR_DRAFT_MODE=cached jac test
-# main.jac` is exactly what someone rehearsing the demo would type; before the
+# engine_core.jac` is exactly what someone rehearsing the demo would type; before the
 # mode existed the suite was hermetic against the shell by construction, and
 # these two helpers are what keep it that way. Every test whose MEANING depends
 # on the model path pins it; the demo-mode tests at the bottom of this file opt
@@ -1548,7 +1548,7 @@ test "typed patch drafting returns a typed amendment and still decides nothing" 
 #      moved. The live tests above already cover that, and the first test
 #      below pins it explicitly against an environment that may have the
 #      variable set - which is the state the whole suite runs in when someone
-#      runs `TRAPDOOR_DRAFT_MODE=cached jac test main.jac`.
+#      runs `TRAPDOOR_DRAFT_MODE=cached jac test engine_core.jac`.
 #   2. With it set to "cached", no model is called - and the rest of the
 #      engine still runs, gate for gate, so the demo demonstrates something.
 #

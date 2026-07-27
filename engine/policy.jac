@@ -310,7 +310,7 @@ obj PatchOverlay {
 obj ProposalFacts {
     """What a frozen proposal actually does, in the shape the grader compares.
 
-    Carried from `main.jac` into `engine/answer_key.jac` so the answer key
+    Carried from `engine_core.jac` into `engine/answer_key.jac` so the answer key
     grades a structured description of the sealed proposal rather than a pile
     of positional arguments. Declared here, in the blind zone, on purpose:
     every field is a fact about Trapdoor's own candidate, so nothing about the

@@ -11,7 +11,7 @@ in `EngineClient`; only the type names are imported here.
 """
 
 import "./frontend.css";
-sv import from main {
+sv import from engine_core {
     AnswerKeyView,
     AuditCounts,
     CaseView,
@@ -338,7 +338,7 @@ def:pub app -> JsxElement {
                     <div key="err" className="boot-error" role="alert">
                         <strong>Engine unreachable.</strong>
                         <code>{load_error}</code>
-                        <p>Start it with <code>jac start app.jac</code> and reload.</p>
+                        <p>Start it with <code>jac start main.jac</code> and reload.</p>
                     </div>
                 } else {
                     <p key="wait" className="boot-wait">

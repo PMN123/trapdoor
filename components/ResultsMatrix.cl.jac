@@ -1,6 +1,6 @@
 import "./ResultsMatrix.css";
 import from ..engine_client { MatrixRow, StageCount }
-sv import from ..main { CaseView, RegressionResult }
+sv import from ..engine_core { CaseView, RegressionResult }
 
 
 def verdict_class(verdict: str) -> str {

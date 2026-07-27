@@ -12,7 +12,7 @@ If the tool-call log below is non-empty, the model genuinely reached into the
 graph through walker-backed tools rather than answering from the prompt.
 """
 
-import from main { engine_status, run_probe }
+import from engine_core { engine_status, run_probe }
 
 glob PROBE_GOAL: str =
     "Find a worker who followed every rule in this regulation and still lost "

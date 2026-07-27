@@ -2,18 +2,26 @@
 name = "trapdoor"
 version = "0.1.0"
 description = "Trapdoor - a blinded retrodiction of 8 CFR 274a.13 as it stood on 2022-01-01"
-entry-point = "app.jac"
+entry-point = "main.jac"
 jac-version = "==0.34.6"
 
-# Set at UI integration, in the same commit as the client mount.
+# The entry MUST be the file literally named `main.jac`, and this is not a
+# stylistic choice - it is the only name a bare `jac start` will load.
 #
-# `entry-point` moved from main.jac to app.jac at the same time, and the two go
-# together. The client entry has to export `app` from the entry module - the
-# generated `_entry.js` does `import { app } from "./<entry>.js"` - but JSX in
-# `main.jac` gives that module a client codespace, which breaks `jac run
-# main.jac` and stops `jac test main.jac` from seeing its own test annex. So
-# `app.jac` is the full-stack entry and `main.jac` stays a pure server module.
-# `jac run main.jac` is still the deterministic engine demo.
+# `jac start`'s filename is a positional with `default: main.jac`; it does NOT
+# fall back to this `entry-point` key. Hosted previews (the Jac IDE sandbox,
+# JacHammer) run bare `jac start`, so an `entry-point = "app.jac"` was honoured
+# locally by `jac start app.jac` and silently ignored everywhere else. There the
+# compiler took `main.jac` as the client entry, the generated `_entry.js` did
+# `import { app } from "./main.js"`, and a pure-server `main.jac` exports no
+# `app` - so the mount threw and the page rendered blank.
+#
+# So the two modules are named for who loads them, not for what they contain:
+# `main.jac` is the thin full-stack entry that exports `app`, and the engine
+# lives in `engine_core.jac`, which stays a pure server module. That split is
+# still load-bearing - JSX anywhere in the engine module gives it a client
+# codespace, which breaks `jac run` and stops `jac test` from seeing its own
+# test annex. The deterministic engine demo is now `jac run engine_core.jac`.
 kind = "web-app"
 
 [dependencies]

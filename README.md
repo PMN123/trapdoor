@@ -132,19 +132,19 @@ for the answer key.
 |---|---|---|
 | The policy **is** a graph | [`engine/policy.jac:39-287`](engine/policy.jac#L39-L287) | No database, no ORM. `Policy`, `Clause`, `Applicant`, `Invariant`, `Outcome`, `Attempt`, `Finding`, `PatchCandidate`, `FrozenProposal` are nodes; `Contains` / `Precedes` / `Guards` / `Produced` / `Stages` / `Freezes` are typed edges carrying the rule semantics. |
 | The clause ladder is **built as a chain** | [`engine/ead_2022.jac:160`](engine/ead_2022.jac#L160) | Five clauses of 8 CFR 274a.13(d), linked head-to-tail by `Precedes` edges. Edge-creation order *is* the precedence order — that's where determinism comes from. |
-| Decisions **are** a walker | [`main.jac:192-345`](main.jac#L192-L345) — `Evaluate` | Lands on root, finds the case, hops to the pinned `Policy`, then walks the clause chain one `Precedes` edge at a time and stops at the first failure. Abilities: [`locate_case`](main.jac#L235), [`enter_policy`](main.jac#L259), [`test_clause`](main.jac#L267), [`settle`](main.jac#L289). |
-| The trace **is** the explanation | [`main.jac:289`](main.jac#L289) | The reported `Outcome` carries the verdict, the ordered visited clause ids, the first failing clause and its reason. There is no separate narrator that could disagree with the decision. |
-| Counterfactuals **never enter the record** | [`main.jac:309`](main.jac#L309) — `_is_dry` | A traversal running under a staged patch cannot write an `Outcome`, whatever the caller asks for. The minimiser's 19 probes and the regression's 28 traversals persist nothing; [`audit_counts()`](main.jac#L1428) is how the demo proves it rather than asserting it. |
-| Delta debugging **is** a walker | [`main.jac:920`](main.jac#L920) — `Minimise` | Deletes one fact at a time from a detached copy and re-spawns the real evaluator, then re-checks every survivor to prove 1-minimality. No model anywhere in the loop. |
-| The regression **is** a walker | [`main.jac:1078`](main.jac#L1078) — `Regress` | Walks the case book, evaluates every control against baseline and overlay, and is the **only** thing permitted to move a `PatchStatus`. A repair is accepted only if the target genuinely flips `DENIED` → `ELIGIBLE` and no control escapes. |
-| The agent loop | [`main.jac:617`](main.jac#L617) — `form_hypothesis(...) by llm(tools=[...])` | A real ReAct loop over three walker-backed tools, one of which ([`evaluate_case_tool`](main.jac#L605)) spawns the deterministic walker and hands the model a typed trace. **No hand-written prompt string exists in this repo** — the prompt is `sem` annotations on the type system. |
-| The trust boundary | [`main.jac:677`](main.jac#L677) — `run_probe` | Whatever the model concludes, the walker is re-run and `confirmed` is true only if the trace independently agrees. Asserted in [`main.test.jac`](main.test.jac) — hand it a wrong hypothesis and the verdict does not move. |
-| The model writes the proposal; **Jac decides if it may** | [`main.jac:1956`](main.jac#L1956) — `stage_repair` → [`validate_draft`](engine/repair.jac#L263) | The typed byLLM draft *is* the candidate that gets regressed and frozen — not a preview of one. Deterministic validation bounds it: it may only amend the rung the counterexample failed at, may only propose a narrow parameter change, and may never author the overbroad candidate, write a `Clause`, or accept anything. |
-| The freeze is **append-only** | [`main.jac:1561`](main.jac#L1561) — `freeze_proposal` | Written once, never rewritten. Re-freezing changed data is refused with both digests named; [`reveal_answer_key`](main.jac#L1659) recomputes the payload from the live graph and shuts the key on a mismatch. |
+| Decisions **are** a walker | [`engine_core.jac:192-345`](engine_core.jac#L192-L345) — `Evaluate` | Lands on root, finds the case, hops to the pinned `Policy`, then walks the clause chain one `Precedes` edge at a time and stops at the first failure. Abilities: [`locate_case`](engine_core.jac#L235), [`enter_policy`](engine_core.jac#L259), [`test_clause`](engine_core.jac#L267), [`settle`](engine_core.jac#L289). |
+| The trace **is** the explanation | [`engine_core.jac:289`](engine_core.jac#L289) | The reported `Outcome` carries the verdict, the ordered visited clause ids, the first failing clause and its reason. There is no separate narrator that could disagree with the decision. |
+| Counterfactuals **never enter the record** | [`engine_core.jac:309`](engine_core.jac#L309) — `_is_dry` | A traversal running under a staged patch cannot write an `Outcome`, whatever the caller asks for. The minimiser's 19 probes and the regression's 28 traversals persist nothing; [`audit_counts()`](engine_core.jac#L1428) is how the demo proves it rather than asserting it. |
+| Delta debugging **is** a walker | [`engine_core.jac:920`](engine_core.jac#L920) — `Minimise` | Deletes one fact at a time from a detached copy and re-spawns the real evaluator, then re-checks every survivor to prove 1-minimality. No model anywhere in the loop. |
+| The regression **is** a walker | [`engine_core.jac:1078`](engine_core.jac#L1078) — `Regress` | Walks the case book, evaluates every control against baseline and overlay, and is the **only** thing permitted to move a `PatchStatus`. A repair is accepted only if the target genuinely flips `DENIED` → `ELIGIBLE` and no control escapes. |
+| The agent loop | [`engine_core.jac:617`](engine_core.jac#L617) — `form_hypothesis(...) by llm(tools=[...])` | A real ReAct loop over three walker-backed tools, one of which ([`evaluate_case_tool`](engine_core.jac#L605)) spawns the deterministic walker and hands the model a typed trace. **No hand-written prompt string exists in this repo** — the prompt is `sem` annotations on the type system. |
+| The trust boundary | [`engine_core.jac:677`](engine_core.jac#L677) — `run_probe` | Whatever the model concludes, the walker is re-run and `confirmed` is true only if the trace independently agrees. Asserted in [`engine_core.test.jac`](engine_core.test.jac) — hand it a wrong hypothesis and the verdict does not move. |
+| The model writes the proposal; **Jac decides if it may** | [`engine_core.jac:1956`](engine_core.jac#L1956) — `stage_repair` → [`validate_draft`](engine/repair.jac#L263) | The typed byLLM draft *is* the candidate that gets regressed and frozen — not a preview of one. Deterministic validation bounds it: it may only amend the rung the counterexample failed at, may only propose a narrow parameter change, and may never author the overbroad candidate, write a `Clause`, or accept anything. |
+| The freeze is **append-only** | [`engine_core.jac:1561`](engine_core.jac#L1561) — `freeze_proposal` | Written once, never rewritten. Re-freezing changed data is refused with both digests named; [`reveal_answer_key`](engine_core.jac#L1659) recomputes the payload from the live graph and shuts the key on a mismatch. |
 | Persistent memory | `Attempt` / `Outcome` / `Finding` nodes on `root` | Every probe persists as an `Attempt` linked to its `Outcome`, so the agent's history accumulates across the demo rather than resetting per call. |
 | The UI | `*.cl.jac` | jac-client. There is no TypeScript in this project. |
 
-**Determinism is a test, not a claim.** `jac test main.jac` runs **47** tests. Among them: one
+**Determinism is a test, not a claim.** `jac test engine_core.jac` runs **47** tests. Among them: one
 evaluates the same applicant twice and asserts an identical verdict, ordered trace, first failing
 clause and reason; one asserts the pinned 2022 source body contains no reference to any later
 amendment, so the blinding boundary is enforced in code rather than by convention; one asserts 47
@@ -158,10 +158,16 @@ draft-identity claim drops.
 ## Repository layout
 
 ```
-main.jac                 entry point: the frozen UI contract, the Evaluate /
+main.jac                 full-stack entry point: registers the def:pub API and
+                         mounts the client. No UI and no engine code of its own.
+                         Must be named `main.jac` — a bare `jac start` loads that
+                         name and ignores `entry-point` in jac.toml.
+engine_core.jac          the engine: the frozen UI contract, the Evaluate /
                          Minimise / Regress walkers, the def:pub API, the
-                         by-llm agent loop, and the drafting + freeze gates
-main.test.jac            engine tests (annex — run with `jac test main.jac`)
+                         by-llm agent loop, and the drafting + freeze gates.
+                         Stays a pure server module — JSX here would give it a
+                         client codespace and break `jac run` and `jac test`.
+engine_core.test.jac     engine tests (annex — run with `jac test engine_core.jac`)
 engine/policy.jac        node / edge / enum declarations
 engine/clauses.jac       the deterministic clause predicates (pure, no LLM, no clock)
 engine/ead_2022.jac      pinned 2022-01-01 source + idempotent graph seeder + control pack
@@ -183,11 +189,12 @@ bar reflects shipped code rather than planning prose.
 
 ```bash
 jac install                       # resolves byLLM's litellm into .jac/venv
-jac run main.jac                  # seeds the graph, replays all 7 controls, prints the traces
+jac run engine_core.jac           # seeds the graph, replays all 7 controls, prints the traces
 jac clean --all --force           # reset the persisted graph (jac run persists it in .jac/)
-jac test main.jac -v              # 47 tests, no live model - byLLM paths use MockLLM
+jac test engine_core.jac -v       # 47 tests, no live model - byLLM paths use MockLLM
 jac run engine/live_probe.jac     # the real by-llm(tools=) loop against the local model
-jac start main.jac --no-client    # API only, on :8000
+jac start                         # the product: API + client UI on :8000
+jac start --no-client             # API only, on :8000
 ```
 
 The AI runs on **local `ollama_chat/qwen3.6`** by default — free, no API key, works with the
@@ -203,7 +210,7 @@ walker and gets a typed trace back, deterministic delta-debugging down to a 1-mi
 counterexample, a model-drafted repair that Jac validates and stages, a regression that rejects the
 overbroad sibling by naming the control it lets through, an append-only freeze, and a gated
 answer-key comparison graded on four dimensions. `jac check` is clean and warning-free on every
-file; `jac test main.jac` is **47/47**; two clean `jac run main.jac` passes are byte-for-byte
+file; `jac test engine_core.jac` is **47/47**; two clean `jac run engine_core.jac` passes are byte-for-byte
 identical.
 
 **Read the answer-key result honestly.** On the local `ollama_chat/qwen3.6` backend the model
