@@ -20,7 +20,7 @@ dimensions separately and assembles its own prose from the result. On the shippi
 `ollama_chat/qwen3.6` backend, which drafts a 240-day cap — that is **one of four**, the eligibility
 mechanism. The cached 540-day fallback scores **two of four**. Both are rendered by the same code.
 
-Built by a two-person team at JacHacks SF, 26 July 2026.
+Built by a Dhruv Bhadauriya and Praniil Nagaraj at JacHacks SF, 26 July 2026.
 
 ---
 
@@ -228,3 +228,5 @@ rather than rewritten so the build timeline is auditable.
 
 Two-person team. Ownership: [`docs/strategy/TEAM_SPLIT.md`](docs/strategy/TEAM_SPLIT.md).
 The engine/client seam: [`docs/CONTRACT.md`](docs/CONTRACT.md).
+
+### Placed top 10 all teams and top 3 agentic AI track teams
