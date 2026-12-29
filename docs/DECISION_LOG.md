@@ -4,6 +4,16 @@ Every material decision, why it was made, and what evidence forced it. Newest fi
 
 ---
 
+## 2026-12-29 · Post-event maintenance
+
+### D29. Test overtime implementations independently of historical backtesting
+
+Use a stateless Jac function for an editable, synthetic hospital overtime example.
+Keep the original graph, walker contract and answer key separate. Compare flawed
+implementations with stated assumptions and published examples. Pin the outcomes
+in tests and replay exports through a second calculation. See the
+[case study](OVERTIME_LAB.md) for scope, sources and checks.
+
 ## 2026-07-26 — Build day
 
 ### D28. Showcase a disclosed cached 540-day candidate, not a weaker live 240-day draft

@@ -31,6 +31,7 @@ import from .components.AgentActivity { AgentActivity }
 import from .components.ResultsMatrix { ResultsMatrix }
 import from .components.RepairEvidence { RepairEvidence }
 import from .components.StoryRail { StoryRail }
+import from .components.RuleLab { RuleLab }
 
 
 glob ENGINE: EngineClient = EngineClient();
@@ -45,6 +46,15 @@ glob FOCUS_CASE_ID: str = "C-001";
 
 
 def:pub app -> JsxElement {
+    # The lab can load independently, without seeding the walkthrough graph.
+    if window.location.search == "?lab=overtime" {
+        return <RuleLab />;
+    }
+    return <Walkthrough />;
+}
+
+
+def Walkthrough -> JsxElement {
     has stage_index: int = 0;
     has loaded: bool = False;
     has load_error: str = "";
@@ -358,6 +368,7 @@ def:pub app -> JsxElement {
                         <span className="brand-symbol" aria-hidden="true">T</span>
                         <span className="brand-name">Trapdoor</span>
                     </span>
+                    <a className="lab-link" href="?lab=overtime">Overtime rule lab ↗</a>
                     <span className="stage-label" aria-live="polite">
                         {str(stage).replace("_", " ")}
                     </span>

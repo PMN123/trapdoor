@@ -64,6 +64,8 @@ import from engine_core {
     Hypothesis, PatchDraft, PatchDraftRun, PatchStagingRun, PatchView, ProbeRun,
     ProposalView, RegressionResult, RegressionRow, SourceView, StepView, TraceView
 }
+# Independent, stateless rule bench. The original repair contract is unchanged.
+import from engine.overtime { overtime_lab }
 import from .frontend { app as ClientApp }
 
 

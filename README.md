@@ -2,6 +2,14 @@
 
 > **Unit tests for rules that govern people.**
 
+**December 2026 update** · [Overtime rule lab and case study](docs/OVERTIME_LAB.md).
+Edit a synthetic schedule, inspect cited rules, reduce a conflict and replay a correction
+against ten fixed tests. Start with `TRAPDOOR_DRAFT_MODE=cached jac start --port 8713`
+and open [the lab](http://127.0.0.1:8713/?lab=overtime). This post-event extension
+is separate from the [July walkthrough](https://github.com/PMN123/trapdoor/tree/39a0602).
+
+## Original walkthrough
+
 Trapdoor compiles real federal regulation into an executable Jac graph, runs an agent that
 hypothesises where the rules contradict themselves, and **backtests its proposed repairs against the
 amendments agencies actually published.**
@@ -16,8 +24,8 @@ check 2022: did the agency do the same thing?
 
 **The LLM proposes; Jac proves.** And when the proposal and the amendment only partly agree, Jac
 says so, from the grade it computed rather than from a caption: the comparison scores four
-dimensions separately and assembles its own prose from the result. On the shipping path — the local
-`ollama_chat/qwen3.6` backend, which drafts a 240-day cap — that is **one of four**, the eligibility
+dimensions separately and assembles its own prose from the result. In the original local run,
+`ollama_chat/qwen3.6` drafted a 240-day cap and matched **one of four** dimensions, the eligibility
 mechanism. The cached 540-day fallback scores **two of four**. Both are rendered by the same code.
 
 Built by a Dhruv Bhadauriya and Praniil Nagaraj at JacHacks SF, 26 July 2026.
@@ -197,9 +205,9 @@ jac start                         # the product: API + client UI on :8000
 jac start --no-client             # API only, on :8000
 ```
 
-The AI runs on **local `ollama_chat/qwen3.6`** by default — free, no API key, works with the
-conference wifi down. A cloud model is a one-line swap with no code change:
-`LLM_MODEL=claude-haiku-4-5-20251001 jac start`.
+The original walkthrough defaults to live mode with the model defined in
+[`jac.toml`](jac.toml). Use `TRAPDOOR_DRAFT_MODE=cached jac start` to run without a
+model call. The overtime lab is deterministic in either mode.
 
 ## Status
 
