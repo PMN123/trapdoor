@@ -32,9 +32,9 @@ The environment setting keeps the original walkthrough on its disclosed cached p
 3. Choose **Test correction**. Both results become 16. The suite names the three resolved
    conflicts and reports zero new ones. **Restore candidate** reinstates the faulty version.
 4. Select **W01 Uneven weeks** and **Average two weeks**. The 30/50 split yields ten versus zero.
-   Change one day and press **Run tests**. Edit a field again to see stale results disappear.
-5. **Export JSON** saves the submitted inputs, source links, assumptions, comparison, reduced
-   case if any, and ten controls. Check the saved calculation with the replay command below.
+   Edit one day. The previous result and export disappear. Press **Run tests** to refresh both.
+5. **Export JSON** saves the inputs, sources, assumptions, comparison, reduced case if any,
+   and ten controls. Use the downloaded file's path in the replay command below.
 
 ## Scope and sources
 
